@@ -4,7 +4,7 @@
 
 ## 构建工作流
 
-工作流文件：[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)，在 `macos-14`（Apple Silicon 原生）runner 上运行。
+工作流文件：[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)，在 `macos-15`（Apple Silicon 原生）runner 上运行。GitHub 已于 2026-11-02 退役 `macos-14` 镜像，继续使用会在分配 runner 前就被取消。
 
 | 触发方式 | 行为 |
 |---|---|

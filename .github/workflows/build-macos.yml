@@ -18,7 +18,9 @@ concurrency:
 jobs:
   build:
     name: Build macOS arm64 DMG
-    runs-on: macos-14
+    # macos-14 已于 2026-11-02 退役，队列直接拒绝（"configuration ... is not supported"）。
+    # 用显式编号的 macos-15（Apple Silicon），避免 macos-latest 随版本漂移。
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       # CI 上没有 Developer ID 证书，跳过签名身份查找，产出未签名 dmg
