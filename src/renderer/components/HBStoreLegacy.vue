@@ -3,7 +3,7 @@
 
   <el-row style="margin-bottom: 10px;">
     <el-col :span="20" style="display: flex">
-        <h2 style="margin:0; line-height: 32px;">HB-Store R2 (legacy)</h2>
+        <h2 style="margin:0; line-height: 32px;">{{ $t('hbStore.legacyTitle') }}</h2>
     </el-col>
     <el-col :span="4">
 
@@ -15,17 +15,17 @@
       <el-table :data="packages" class="file">
           <el-table-column type="expand">
               <template slot-scope="scope">
-                  <el-tag size="small" type="info" style="margin-bottom: 5px"> Review Stars: {{ scope.row.data.ReviewStars }} </el-tag>
-                  <el-tag size="small" type="info" style="margin-bottom: 5px"> Author: {{ scope.row.data.Author }} </el-tag>
-                  <el-tag size="small" type="info" style="margin-bottom: 5px" :type="$helper.getAppStoreType(scope.row.data.apptype)"> Type: {{ scope.row.data.apptype }} </el-tag>
-                  <el-tag size="small" type="info" style="margin-bottom: 5px"> PV: {{ scope.row.data.pv }} </el-tag>
-                  <el-tag size="small" type="info" style="margin-bottom: 5px"> Release Date: {{ scope.row.data.releaseddate }} </el-tag>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px"> {{ $t('hbStore.reviewStars', { value: scope.row.data.ReviewStars }) }} </el-tag>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px"> {{ $t('hbStore.author', { value: scope.row.data.Author }) }} </el-tag>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px" :type="$helper.getAppStoreType(scope.row.data.apptype)"> {{ $t('hbStore.type', { value: scope.row.data.apptype }) }} </el-tag>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px"> {{ $t('hbStore.pv', { value: scope.row.data.pv }) }} </el-tag>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px"> {{ $t('hbStore.releaseDate', { value: scope.row.data.releaseddate }) }} </el-tag>
                   <br>
 
-                  <el-tag size="small" type="info" style="margin-bottom: 5px"> Name: {{ scope.row.data.name }} </el-tag> <br>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px"> {{ $t('hbStore.name', { value: scope.row.data.name }) }} </el-tag> <br>
                   <div class="el-tag el-tag--info el-tag--small" style="height: auto; margin-bottom: 3px;">
                       <div style='display: flex;'>
-                          <div style="margin-right: 5px; ">Description: </div>
+                          <div style="margin-right: 5px; ">{{ $t('hbStore.description') }} </div>
                           <div>
                             <div v-if="scope.row.data.desc_1">{{ scope.row.data.desc_1 }} </div>
                             <div v-if="scope.row.data.desc_2">{{ scope.row.data.desc_2 }} </div>
@@ -34,20 +34,20 @@
                   </div>
                   <br>
 
-                  <el-tag size="small" type="info" style="margin-bottom: 5px"> URL: {{ scope.row.url }} </el-tag> <br>
+                  <el-tag size="small" type="info" style="margin-bottom: 5px"> {{ $t('hbStore.url', { value: scope.row.url }) }} </el-tag> <br>
                   <pre v-if="debug">{{ scope.row }}</pre>
               </template>
           </el-table-column>
 
-          <el-table-column label="Cover" width="100">
+          <el-table-column :label="$t('common.cover')" width="100">
               <template slot-scope="scope">
                   <div class='image' :style="{ backgroundImage: 'url('+scope.row.data.image+')' }" />
               </template>
           </el-table-column>
 
-          <el-table-column prop="name" label="Name">
+          <el-table-column prop="name" :label="$t('common.name')">
               <template slot-scope="scope">
-                  {{ scope.row.name }} <small>(v{{ scope.row.data.version}})</small>
+                  {{ scope.row.name }} <small>{{ $t('hbStore.version', { version: scope.row.data.version }) }}</small>
                   <el-tag size="small" :type="$helper.getAppStoreType(scope.row.data.apptype)" style="margin-bottom: 3px;">{{ scope.row.data.apptype }}</el-tag>
                   <br>
                   <el-divider style="margin: 3px 0px" v-if="false" />
@@ -55,25 +55,25 @@
               </template>
           </el-table-column>
 
-          <el-table-column prop="cusa" label="CUSA" width="110" align="center">
+          <el-table-column prop="cusa" :label="$t('processing.cusa')" width="110" align="center">
               <template slot-scope="scope">
                   <small style="font-size:12px">{{ scope.row.cusa }}</small>
               </template>
           </el-table-column>
 
-          <el-table-column prop="status" label="Type" width="120" align="center">
+          <el-table-column prop="status" :label="$t('common.type')" width="120" align="center">
             <template slot-scope="scope">
                 <el-tag size="small" plain :type="$helper.getFileStatus(scope.row.status)">{{ scope.row.status }}</el-tag>
             </template>
           </el-table-column>
 
-          <el-table-column prop="size" label="Size" width="120" align="right">
+          <el-table-column prop="size" :label="$t('common.size')" width="120" align="right">
             <template slot-scope="scope">
                 <el-tag size="small" plain :type="$helper.getFileSizeType(scope.row.size)">{{ scope.row.size }}</el-tag>
             </template>
           </el-table-column>
 
-          <el-table-column label="Operation" width="150" align="right">
+          <el-table-column :label="$t('common.operation')" width="150" align="right">
               <template slot-scope="scope">
                   <el-button circle size="small" icon="fa fa-minus" @click="removeFromQueue(scope.row)" v-if="scope.row.status == 'in queue'" />
                   <el-button circle size="small" icon="el-icon-plus" @click="addToQueue(scope.row)" v-if="scope.row.status != 'in queue'" />
@@ -187,7 +187,7 @@ export default {
                   file.status = 'in queue'
 
                 this.$message({
-                    message: file.name + ' is already in Queue',
+                    message: this.$t('hbStore.alreadyInQueue', { name: file.name }),
                     type: 'warning'
                 })
             }
@@ -199,7 +199,7 @@ export default {
             }
             else {
                 this.$message({
-                    message: "Can't remove " + file.name + " from queue because it's in another state",
+                    message: this.$t('hbStore.cannotRemove', { name: file.name }),
                     type: 'warning'
                 })
             }

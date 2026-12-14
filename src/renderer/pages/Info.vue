@@ -6,40 +6,36 @@
       <img :src="$root.getImage('assets/rpsV2.png')" style="width: 180px; margin: 0 auto;" />
     </div>
 
-    <h2>Information</h2>
-    app: {{ $root.versions.app }} <br>
-    electron: {{ $root.versions.electron }} <br>
-    electron-webpack: {{ $root.versions.electronWebpack }} <br>
-    platform: {{ platform }} <br>
+    <h2>{{ $t('infoView.information') }}</h2>
+    {{ $t('infoView.app') }}: {{ $root.versions.app }} <br>
+    {{ $t('infoView.electron') }}: {{ $root.versions.electron }} <br>
+    {{ $t('infoView.electronWebpack') }}: {{ $root.versions.electronWebpack }} <br>
+    {{ $t('infoView.platform') }}: {{ platform }} <br>
     <br>
-    runtime: {{ time }} sec's since start <br>
-    started: {{ started }} times started <br>
+    {{ $t('infoView.runtime', { time: time }) }} <br>
+    {{ $t('infoView.started', { started: started }) }} <br>
     <br>
     <el-divider />
 
-    Thanks to everyone that makes this community great. <br>
+    {{ $t('infoView.thanksCommunity') }} <br>
 
     <el-divider />
 
-    Thanks to flatz, Specter, xvortex, <br>
-    and all initial developers for their efford on the scene.<br>
+    {{ $t('infoView.thanksDevelopers') }}<br>
      <br>
-    Thanks to my primary testers <br>
-    CyB1K, mtnjustme, Masamune3210, hypermist. <br>
+    {{ $t('infoView.thanksTesters') }} <br>
     <br>
-    Thanks to Sam Daniel for the <br>first full fledged Tutorial on windows and mac. <br>
+    {{ $t('infoView.thanksSamDaniel') }} <br>
     <br>
-    Thanks to the awesome community and everyone else on their feedback that I am missing here.
-    If you like what I did and want to support me and my development, don't forget to checkout my ko-fi.
+    {{ $t('infoView.thanksCommunityFeedback') }}
     <br>
     <el-divider />
 
-    Mega thanks to my wife and her patience (or not having it) on
-    endless hours of development and debugging troubles.
+    {{ $t('infoView.thanksWife') }}
 
     <el-divider />
 
-    <el-button size="mini" @click="crash" v-if="false"> Crash it! </el-button>
+    <el-button size="mini" @click="crash" v-if="false"> {{ $t('infoView.crashIt') }} </el-button>
 
     <template v-if="debug">
       <pre>{{ ps4 }}</pre>

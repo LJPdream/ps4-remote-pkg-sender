@@ -1,11 +1,11 @@
 <template>
 <div class='full'>
 
-    <div class='message'>#Error | 404 </div>
+    <div class='message'>{{ $t('notFoundView.error') }} </div>
 
     <div style='height: 50px' />
 
-    <el-button @click="$router.push({ name: 'home' })"> Restart Application View </el-button>
+    <el-button @click="$router.push({ name: 'home' })"> {{ $t('notFoundView.restartApplicationView') }} </el-button>
 </div>
 </template>
 

@@ -1,6 +1,12 @@
 # PS4 Remote PKG Sender v2  - Changelog
 
 ### Unreleased
+#### Simplified Chinese localization
+        Added Simplified Chinese (zh-CN) language pack.
+        Wired vue-i18n into the app: UI strings use $t() and switch instantly when the language changes.
+        Settings -> Language now offers 简体中文 and the selection is persisted in the app config.
+        Element UI built-in texts follow the selected locale as well.
+
 #### macOS / Apple Silicon adaptation
         Electron upgraded 8.5.5 -> 45.7.0 (Chromium 156 / Node 24, macOS 13+).
         macOS builds are now arm64-only (DMG + ZIP); Intel x64 / universal builds dropped.

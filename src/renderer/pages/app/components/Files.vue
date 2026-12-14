@@ -1,6 +1,6 @@
 <template>
 <div>
-    Type: {{ type }} | {{ files.length }} Items
+    {{ $t('filesView.type', { type: type, count: files.length }) }}
     <div style="white-space: pre" v-html="$helper.prettyPrint(files)">{{ files }}</div>
 </div>
 </template>

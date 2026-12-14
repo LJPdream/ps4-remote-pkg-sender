@@ -6,6 +6,7 @@ import store from './store'
 
 import './plugins'
 import './components'
+import i18n from './plugins/i18n'
 
 const styles=document.createElement('style');
 styles.innerText=`@import url(https://unpkg.com/spectre.css/dist/spectre.min.css);
@@ -32,6 +33,7 @@ Vue.config.errorHandler = (error, vm, info) => {
 new Vue({
   router,
   store,
+  i18n,
   ...App,
 }).$mount('#app')
 

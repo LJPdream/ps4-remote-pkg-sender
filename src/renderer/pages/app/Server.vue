@@ -1,21 +1,21 @@
 <template>
 <div>
-    <h2>Server Application </h2>
+    <h2>{{ $t('serverWindow.serverApplication') }} </h2>
 
     <el-tabs v-model="tab">
-      <el-tab-pane label="Log" name="logs">
+      <el-tab-pane :label="$t('serverWindow.log')" name="logs">
           <Logs />
       </el-tab-pane>
-      <el-tab-pane label="Serving Files" name="serverFiles">
+      <el-tab-pane :label="$t('serverWindow.servingFiles')" name="serverFiles">
           <Files type="server" />
       </el-tab-pane>
-      <el-tab-pane label="Dragged Files" name="draggedFiles">
+      <el-tab-pane :label="$t('serverWindow.draggedFiles')" name="draggedFiles">
           <Files type="dragged" />
       </el-tab-pane>      
-      <el-tab-pane label="Routes" name="routes">
+      <el-tab-pane :label="$t('serverWindow.routes')" name="routes">
           <Routes />
       </el-tab-pane>
-      <el-tab-pane label="Debug" name="debug">
+      <el-tab-pane :label="$t('serverWindow.debug')" name="debug">
           <Debug @startServer="startServer" @stopServer="stopServer" @restartServer="restartServer" @hearthbeat="checkHeathbeat" />
       </el-tab-pane>
     </el-tabs>
@@ -146,7 +146,7 @@ export default {
         },
 
         restartServer(){
-            this.$root.sendMain("Restarting Server")
+            this.$root.sendMain(this.$t('serverWindow.restartingServer'))
             this.stopServer()
             this.startServer()
         },
@@ -154,7 +154,7 @@ export default {
         async startServer(){
             // console.log(this.ip, this.ip.length, this.port, this.port.length)
             if(this.ip.length == 0 || this.port.length == 0){
-                let error = "Server cannot start. Please configure IP and Port"
+                let error = this.$t('serverWindow.serverCannotStart')
                 this.$store.dispatch('server/addLog', error)
                 this.$root.sendMain(error)
                 // this.$message({ type: 'warning', message: error });
@@ -162,7 +162,7 @@ export default {
             }
 
             this.host.server = await this.host.app.listen(this.port, () => {
-                this.$store.dispatch('server/addLog', 'Server is running on port ' + this.ip + ' at port ' + this.port)
+                this.$store.dispatch('server/addLog', this.$t('serverWindow.serverRunning', { ip: this.ip, port: this.port }))
                 this.$store.dispatch('server/setStatus', 'running')
                 this.addCORSHandler()
                 this.addRouterMiddleware()
@@ -171,13 +171,13 @@ export default {
             .on('error', (e) => {
                 // console.log({ ...e })
                 if(e.errno === 'EADDRINUSE'){
-                  let error = "Port " + this.port + " is already in use. Choose another Port and restart the Server"
+                  let error = this.$t('serverWindow.portInUse', { port: this.port })
                   this.$root.sendMain(error)
                   this.$store.dispatch('server/addLog', error)
                 }
                 else {
                   this.$root.sendMain(e)
-                  this.$store.dispatch('server/addLog', 'Error in listening on ' + this.ip + ' at port ' + this.port + ". Error: " + e.errno)
+                  this.$store.dispatch('server/addLog', this.$t('serverWindow.listeningError', { ip: this.ip, port: this.port, errno: e.errno }))
                 }
 
                 this.$store.dispatch('server/setStatus', 'error')
@@ -185,16 +185,16 @@ export default {
         },
 
         async stopServer(){
-            let log = 'Closing Server'
+            let log = this.$t('serverWindow.closingServer')
             this.$store.dispatch('server/addLog', log)
 
             if(this.host.server)
               await this.host.server.close(() => {
-                  this.$store.dispatch('server/addLog', 'Server closed')
+                  this.$store.dispatch('server/addLog', this.$t('serverWindow.serverClosed'))
                   this.$store.dispatch('server/setStatus', 'stopped')
               })
             else
-              this.$store.dispatch('server/addLog', "Server can not be closed. Server Object does't exist")
+              this.$store.dispatch('server/addLog', this.$t('serverWindow.serverCannotClose'))
         },
 
         addCORSHandler(){
@@ -234,7 +234,7 @@ export default {
                     remotePort: request.connection.remotePort,
                     localAddress: request.connection.localAddress,
                     localPort: request.connection.localPort,
-                    message: "Congratz. Hearthbeat is working"
+                    message: this.$t('serverWindow.congratzHeartbeat')
                 })
             })
         },

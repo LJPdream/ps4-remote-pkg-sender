@@ -1,24 +1,24 @@
 <template>
-<el-dialog title="Latest Version Info" :visible.sync="show">
+<el-dialog :title="$t('latestVersionInfo.title')" :visible.sync="show">
 
-    You are currently on Version <b>{{ current }}</b> <br>
-    Latest Release Version is <b>{{ version }}</b> <br>
+    {{ $t('latestVersionInfo.currentVersion', { current: current }) }} <br>
+    {{ $t('latestVersionInfo.latestVersion', { version: version }) }} <br>
     <br>
 
     <el-tag type="info" v-if="compare >= 0"> <i class="el-icon-check mr-md" />
-        You are already on the latest version
+        {{ $t('latestVersionInfo.alreadyLatest') }}
     </el-tag>
     <el-tag type="success" class="cursor-pointer" v-if="compare == -1" @click="goToLatestRelease"> <i class="el-icon-download mr-md" />
-        New Version is available for you. Checkout on GitHub Releases.
+        {{ $t('latestVersionInfo.newAvailable') }}
     </el-tag>
 
     <div v-if="compare == -1">
         <table class="el-table el-table--fit el-table--enable-row-hover el-table--enable-row-transition" style="margin-top: 20px;">
             <thead>
               <tr>
-                  <td class="el-table__cell">Name</td>
-                  <td class="el-table__cell text-right">Size</td>
-                  <td class="el-table__cell text-center" style="width: 50px">DL</td>
+                  <td class="el-table__cell">{{ $t('latestVersionInfo.name') }}</td>
+                  <td class="el-table__cell text-right">{{ $t('latestVersionInfo.size') }}</td>
+                  <td class="el-table__cell text-center" style="width: 50px">{{ $t('latestVersionInfo.dl') }}</td>
               </tr>
             </thead>
             <tbody>
@@ -34,7 +34,7 @@
     </div>
 
     <span slot="footer" class="dialog-footer">
-        <el-button size="mini" @click="hide">Ok</el-button>
+        <el-button size="mini" @click="hide">{{ $t('latestVersionInfo.ok') }}</el-button>
     </span>
 
 </el-dialog>

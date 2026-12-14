@@ -9,9 +9,9 @@
 
   <el-divider />
 
-  <el-button size="mini" @click="save" v-if="false">Save Configuration </el-button>
+  <el-button size="mini" @click="save" v-if="false">{{ $t('configView.saveConfiguration') }} </el-button>
 
-  <el-button size="mini" @click="reset">Reset Configuration</el-button>
+  <el-button size="mini" @click="reset">{{ $t('configView.resetConfiguration') }}</el-button>
 
 </div>
 </template>
@@ -35,10 +35,10 @@ export default {
         },
 
         reset(){
-          this.$confirm('This will set all config values to their initial values. Server will be stopped.', 'Reset Configuration',
+          this.$confirm(this.$t('configView.resetConfirmMessage'), this.$t('configView.resetConfiguration'),
                 {
-                  confirmButtonText: 'OK',
-                  cancelButtonText: 'Cancel',
+                  confirmButtonText: this.$t('common.ok'),
+                  cancelButtonText: this.$t('common.cancel'),
                   type: 'warning',
                   center: true,
                 })
@@ -48,7 +48,7 @@ export default {
                     this.$root.sendServer('stop')
                     this.$message({
                       type: 'success',
-                      message: 'Configuration has been resetted'
+                      message: this.$t('configView.resetDone')
                     });
                 })
                 .catch(() => {

@@ -4,34 +4,34 @@
           <TitleBar />
 
           <el-menu :default-active="'home'" :router="true" mode="horizontal" ref="menu" @select="handleSelect">
-              <el-menu-item index="home" ref="home">Processing Center</el-menu-item>
+              <el-menu-item index="home" ref="home">{{ $t('layout.processingCenter') }}</el-menu-item>
 
-              <el-menu-item index="server" ref="server">Server</el-menu-item>
+              <el-menu-item index="server" ref="server">{{ $t('layout.server') }}</el-menu-item>
 
               <el-menu-item index="hb-store" ref="server" v-if="config.useHB">HB-Store</el-menu-item>
 
-              <el-menu-item index="config">Config</el-menu-item>
+              <el-menu-item index="config">{{ $t('layout.config') }}</el-menu-item>
 
               <el-submenu index="miscs">
-                  <template slot="title">Miscs</template>
+                  <template slot="title">{{ $t('layout.miscs') }}</template>
 
-                  <el-menu-item index="downloads">Downloads</el-menu-item>
-                  <el-menu-item index="changelog">Changelog</el-menu-item>
-
-                  <div style="background: #ddd; height: 1px; margin: 5px 0px" />
-
-                  <el-menu-item @click="$root.open(links.troubleshoot)">Troubleshooting Guide</el-menu-item>
+                  <el-menu-item index="downloads">{{ $t('layout.downloads') }}</el-menu-item>
+                  <el-menu-item index="changelog">{{ $t('layout.changelog') }}</el-menu-item>
 
                   <div style="background: #ddd; height: 1px; margin: 5px 0px" />
 
-                  <el-menu-item @click="$root.open(links.github_repo)">GitHub Repo</el-menu-item>
-                  <el-menu-item @click="$root.open(links.report_issue)">Report a Issue</el-menu-item>
+                  <el-menu-item @click="$root.open(links.troubleshoot)">{{ $t('layout.troubleshootingGuide') }}</el-menu-item>
+
+                  <div style="background: #ddd; height: 1px; margin: 5px 0px" />
+
+                  <el-menu-item @click="$root.open(links.github_repo)">{{ $t('layout.githubRepo') }}</el-menu-item>
+                  <el-menu-item @click="$root.open(links.report_issue)">{{ $t('layout.reportIssue') }}</el-menu-item>
               </el-submenu>
 
-              <el-menu-item index="settings">Settings</el-menu-item>
+              <el-menu-item index="settings">{{ $t('layout.settings') }}</el-menu-item>
 
               <div class='top_right_header'>
-                  <el-button size="mini" icon="el-icon-user" round @click="move({ name: 'user' })"> Support for more upcoming Features </el-button>
+                  <el-button size="mini" icon="el-icon-user" round @click="move({ name: 'user' })"> {{ $t('layout.supportFeatures') }} </el-button>
 
                   <el-badge :is-dot="true" value="new" :hidden="!newVersionAvailable" class="sync_icon">
                       <div class="" @click="checkUpdate">
@@ -42,9 +42,9 @@
                   <el-dropdown class="window_dropdown" @command="handleViewCallback">
                     <i class="el-icon-files" />
                     <el-dropdown-menu slot="dropdown">
-                      <el-dropdown-item command="server"> Open Local Server </el-dropdown-item>
-                      <el-dropdown-item command="ps4"> Open Playstation API Logs </el-dropdown-item>
-                      <el-dropdown-item command="info"> Info </el-dropdown-item>
+                      <el-dropdown-item command="server"> {{ $t('layout.openLocalServer') }} </el-dropdown-item>
+                      <el-dropdown-item command="ps4"> {{ $t('layout.openPlaystationApiLogs') }} </el-dropdown-item>
+                      <el-dropdown-item command="info"> {{ $t('layout.info') }} </el-dropdown-item>
                     </el-dropdown-menu>
                   </el-dropdown>
 
@@ -65,7 +65,7 @@
 
           <div style="margin-top: 100px; display:block;">
               <transition name="el-zoom-in-bottom">
-                <el-button round icon="el-icon-arrow-up" class="scrollToTop" @click="scrollToTop" v-show="scrollOffset < scrollPosition"> Back to Top </el-button>
+                <el-button round icon="el-icon-arrow-up" class="scrollToTop" @click="scrollToTop" v-show="scrollOffset < scrollPosition"> {{ $t('layout.backToTop') }} </el-button>
               </transition>
           </div>
 
@@ -141,9 +141,9 @@ export default {
       },
 
       closeApplicationRequest(){
-          this.$confirm('Do you really want to close the Application? \nThis stops the server and all child processes.', 'Warning', {
-            confirmButtonText: 'OK',
-            cancelButtonText: 'Cancel',
+          this.$confirm(this.$t('layout.closeDialogMessage'), this.$t('layout.closeDialogTitle'), {
+            confirmButtonText: this.$t('common.ok'),
+            cancelButtonText: this.$t('common.cancel'),
             type: 'warning',
             center: true
           }).then(() => {
@@ -227,7 +227,7 @@ export default {
         if( files.length == 0 ){
             this.showDragAndDropOverlay = false    
             this.draggedFiles = []
-            this.$root.sendMain("No PKG Files found in the Drag and Drop")
+            this.$root.sendMain(this.$t('layout.noPkgFiles'))
             return    
         }
         

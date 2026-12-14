@@ -2,55 +2,55 @@
 <div class="ServerView">
 
     <el-row style="margin-bottom: 20px">
-        <el-button :type="$helper.is(tab == 'server', 'success active', '')" data-umami-event="tab.server" @click="$root.serverTab = 'server'"> Base Files </el-button>
-        <el-button :type="$helper.is(tab == 'dragged', 'success active', '')" data-umami-event="tab.dragged"  @click="$root.serverTab = 'dragged'"> Dragged Files </el-button>
-        <el-button disabled> Upcoming Feature Files from Hosts! </el-button>
+        <el-button :type="$helper.is(tab == 'server', 'success active', '')" data-umami-event="tab.server" @click="$root.serverTab = 'server'"> {{ $t('serverPage.baseFiles') }} </el-button>
+        <el-button :type="$helper.is(tab == 'dragged', 'success active', '')" data-umami-event="tab.dragged"  @click="$root.serverTab = 'dragged'"> {{ $t('serverPage.draggedFiles') }} </el-button>
+        <el-button disabled> {{ $t('serverPage.upcomingHostFiles') }} </el-button>
     </el-row>
 
     <el-row style="margin-bottom: 20px;">
       <el-col :span="20" style="display: flex">
-            <el-button @click="reload" size="small" icon="el-icon-refresh-left" style="margin-right: 10px; height: 32px;" v-if="tab == 'server'"> Reload </el-button>
+            <el-button @click="reload" size="small" icon="el-icon-refresh-left" style="margin-right: 10px; height: 32px;" v-if="tab == 'server'"> {{ $t('serverPage.reload') }} </el-button>
 
             <el-form class="base_path_input_form" v-if="$root.serverTab == 'server'">
             <el-form-item style="margin: 0px; width: 100%;">
-                <el-input size="small" placeholder="Select your base path of your PKG's" v-model="server.base_path" disabled>
+                <el-input size="small" :placeholder="$t('serverConfig.basePathPlaceholder')" v-model="server.base_path" disabled>
                     <el-button size="mini" slot="append" icon="el-icon-edit" @click.native="enterManuallyBasePath"> </el-button>
                     <el-button size="mini" slot="append" icon="el-icon-folder" @click.native="selectBasePath"> </el-button>
-                    <el-button size="mini" slot="append" icon="el-icon-plus" @click.native="addAllFilesToQueue"> Add all to Queue </el-button>
+                    <el-button size="mini" slot="append" icon="el-icon-plus" @click.native="addAllFilesToQueue"> {{ $t('serverPage.addAllToQueue') }} </el-button>
                 </el-input>
             </el-form-item>            
             </el-form>
 
-            <el-button size="small" icon="el-icon-delete" @click.native="removeFilesFromDragged" v-if="tab == 'dragged'"> Remove all files </el-button>
-            <el-button size="small" icon="el-icon-plus" @click.native="addAllFilesToQueue" v-if="tab == 'dragged'"> Add all to Queue </el-button>
+            <el-button size="small" icon="el-icon-delete" @click.native="removeFilesFromDragged" v-if="tab == 'dragged'"> {{ $t('serverPage.removeAllFiles') }} </el-button>
+            <el-button size="small" icon="el-icon-plus" @click.native="addAllFilesToQueue" v-if="tab == 'dragged'"> {{ $t('serverPage.addAllToQueue') }} </el-button>
       </el-col>
       <el-col :span="4">
-            <el-input v-model="search" size="small" placeholder="Search" prefix-icon="fas fa-search" />
+            <el-input v-model="search" size="small" :placeholder="$t('common.search')" prefix-icon="fas fa-search" />
       </el-col>
     </el-row>
 
 
     <el-table :data="files" v-loading="loading" class="file"
-        element-loading-text="Loading Server files"
+        :element-loading-text="$t('common.loadingServerFiles')"
         element-loading-spinner="el-icon-loading"
         element-loading-background="rgba(255, 255, 255, 0.8)"
         style="width: 100%">
         <el-table-column type="expand">
           <template slot-scope="scope">
-              <el-tag size="small" type="info" style="margin-bottom: 3px;"> Path: {{ scope.row.path }} </el-tag> <br>
-              <el-tag size="small" type="info" style="margin-bottom: 3px;"> PKG URL: {{ scope.row.url }} </el-tag> <br>
-              <el-tag size="small" type="info" style="margin-bottom: 3px;"> Icon0 URL: {{ scope.row.image }} </el-tag> <br>
+              <el-tag size="small" type="info" style="margin-bottom: 3px;"> {{ $t('common.path') }}: {{ scope.row.path }} </el-tag> <br>
+              <el-tag size="small" type="info" style="margin-bottom: 3px;"> {{ $t('processing.pkgUrl') }}: {{ scope.row.url }} </el-tag> <br>
+              <el-tag size="small" type="info" style="margin-bottom: 3px;"> {{ $t('processing.icon0Url') }}: {{ scope.row.image }} </el-tag> <br>
               <el-tag size="small" type="info" style="white-space:pre; height: auto; line-height: 1.1;" v-if="debugItemInRow">{{ scope.row }}</el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="Cover" width="100" v-if="sfoEnabled">
+        <el-table-column :label="$t('common.cover')" width="100" v-if="sfoEnabled">
             <template slot-scope="scope">
                 <div class='image' :style="{ backgroundImage: 'url('+scope.row.image+')' }" />
             </template>
         </el-table-column>        
 
-        <el-table-column prop="name" label="Name">
+        <el-table-column prop="name" :label="$t('common.name')">
             <template slot-scope="scope">
                 {{ scope.row.name }} <small v-if="scope.row.sfo && scope.row.sfo.readSFOHeader">(v{{ scope.row.sfo.APP_VER}})</small>
                 <el-tag size="small" :type="$helper.getAppStoreType(scope.row.sfo.CATEGORY)" style="margin-left: 10px; margin-bottom: 3px;" v-if="scope.row.sfo && scope.row.sfo.readSFOHeader">{{ scope.row.sfo.CATEGORY }}</el-tag>
@@ -61,7 +61,7 @@
             </template>
         </el-table-column>
 
-        <el-table-column label="Ext" width="100" v-if="showExtension">
+        <el-table-column :label="$t('processing.ext')" width="100" v-if="showExtension">
             <template slot-scope="scope">
                 <el-tag size="mini"
                       :type="scope.row.ext === '.pkg' ? 'primary' : 'success'"
@@ -69,32 +69,32 @@
             </template>
         </el-table-column>
 
-        <el-table-column prop="cusa" label="Title ID" width="110" align="center" v-if="showCUSA">
+        <el-table-column prop="cusa" :label="$t('common.titleId')" width="110" align="center" v-if="showCUSA">
             <template slot-scope="scope">
                 <small style="font-size:12px">{{ scope.row.cusa }}</small>
             </template>
         </el-table-column>
 
-        <el-table-column prop="status" label="Status" width="120" align="center">
+        <el-table-column prop="status" :label="$t('common.status')" width="120" align="center">
           <template slot-scope="scope">
               <el-tag size="small" plain :type="$helper.getFileStatus(scope.row.status)">{{ scope.row.status }}</el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="size" label="Size" width="120" align="right">
+        <el-table-column prop="size" :label="$t('common.size')" width="120" align="right">
           <template slot-scope="scope">
               <el-tag size="small" plain :type="$helper.getFileSizeType(scope.row.size)">{{ scope.row.size }}</el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="Progress" width="100px" v-if="showPercentage">
+        <el-table-column :label="$t('common.progress')" width="100px" v-if="showPercentage">
             <template slot-scope="scope">
                 <el-tag size="mini" v-if="0">n/a</el-tag>
                 <el-progress :stroke-width="15" :percentage="scope.row.percentage" :text-inside="true" stroke-linecap="square"></el-progress>
             </template>
         </el-table-column>
 
-        <el-table-column label="Operation" width="100" align="right">
+        <el-table-column :label="$t('common.operation')" width="100" align="right">
             <template slot-scope="scope">
                 <el-button circle size="small" icon="fa fa-minus" @click="removeFromQueue(scope.row)" v-if="scope.row.status == 'in queue'" />
                 <el-button circle size="small" icon="el-icon-plus" @click="addToQueue(scope.row)" v-if="scope.row.status != 'in queue'" />
@@ -182,7 +182,7 @@ export default {
             if(!this.server.base_path){
                 this.$message({
                   type: 'warning',
-                  message: 'No server base path given. Please Configure first.'
+                  message: this.$t('serverPage.noBasePath')
                 });
                 return
             }
@@ -226,7 +226,7 @@ export default {
                   file.status = 'in queue'
 
                 this.$message({
-                    message: file.name + ' is already in Queue',
+                    message: this.$t('serverPage.alreadyInQueue', { name: file.name }),
                     type: 'warning'
                 })
             }
@@ -243,7 +243,7 @@ export default {
             else {
                 if( notify )
                     this.$message({
-                        message: "Can't remove " + file.name + " from queue because it's in another state",
+                        message: this.$t('serverPage.cannotRemove', { name: file.name }),
                         type: 'warning'
                     })
             }
@@ -257,15 +257,15 @@ export default {
 
             this.$message({
               type: 'success',
-              message: 'All Files has been added to the Queue'
+              message: this.$t('serverPage.allAdded')
             });        
             this.$root.track({ name: 'addAllFilesToQueue', data: { name: 'Add all files to the Queue' } })    
         },
 
         enterManuallyBasePath(){
-            this.$prompt('Please input base path', 'Base Path for the Server', {
-              confirmButtonText: 'OK',
-              cancelButtonText: 'Cancel',
+            this.$prompt(this.$t('serverPage.inputBasePath'), this.$t('serverPage.basePathForServer'), {
+              confirmButtonText: this.$t('common.ok'),
+              cancelButtonText: this.$t('common.cancel'),
               // inputPattern: /[\w!#$%&'*+/=?^_`{|}~-]+(?:\.[\w!#$%&'*+/=?^_`{|}~-]+)*@(?:[\w](?:[\w-]*[\w])?\.)+[\w](?:[\w-]*[\w])?/,
               // inputErrorMessage: 'Invalid Email'
             }).then(({ value }) => {
@@ -273,14 +273,14 @@ export default {
                     this.server.base_path = value
                     this.$message({
                       type: 'success',
-                      message: 'Your base_path has been set to:' + value
+                      message: this.$t('serverPage.basePathSet', { path: value })
                     });
                     this.loadFiles()
                 }
             }).catch(() => {
                 this.$message({
                   type: 'info',
-                  message: 'Input canceled'
+                  message: this.$t('serverPage.inputCanceled')
                 });
             });
         },
@@ -301,7 +301,7 @@ export default {
             
             this.$message({
                 type: 'success',
-              message: 'Files has been reloaded'
+              message: this.$t('serverPage.filesReloaded')
             });
             this.$root.track({ name: 'reload', data: { name: 'Reload Server files from base Path' } })
         },
@@ -312,7 +312,7 @@ export default {
 
             this.$message({
                 type: 'success',
-              message: 'Not serving Files has been removed'
+              message: this.$t('serverPage.notServingRemoved')
             });            
             this.$root.track({ name: 'removeFilesFromDragged', data: { name: 'Remove all dragged Items' } })
         },
@@ -323,15 +323,15 @@ export default {
             if( fileInQueue ){
                 const h = this.$createElement
                 return this.$msgbox({
-                    title: "Remove File from List",
+                    title: this.$t('serverPage.removeFileFromList'),
                     message: h('div', null, [
                         h('span', null, " "),
                         h('br', null),
                         h('b', null, file.name),
                         h('br', null),
-                        h('span', null, 'is in the Queue'),
+                        h('span', null, this.$t('serverPage.isInQueue')),
                         h('br', null),
-                        h('span', null, 'Are you sure to remove the file?')
+                        h('span', null, this.$t('serverPage.confirmRemoveFile'))
                     ]),
                     showCancelButton: true,
                 })

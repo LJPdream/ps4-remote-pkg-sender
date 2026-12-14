@@ -2,18 +2,18 @@
 <div class="main_drag_and_drop_overlay">
 
     <div class="close">
-        <el-button size="mini" icon="el-icon-close" @click="$emit('close')"> Close </el-button>
+        <el-button size="mini" icon="el-icon-close" @click="$emit('close')"> {{ $t('common.close') }} </el-button>
     </div>
 
     <div class="inner">
         <div class="big mb-2">  {{ title }} </div>
 
         <div class="space">
-            Files will be added to the <b class="text-success"> Server > Dragged Tab </b>
+            {{ $t('dragAndDrop.filesWillBeAdded') }} <b class="text-success"> {{ $t('dragAndDrop.serverDraggedTab') }} </b>
 
             <el-row class="space" v-if="isDragged">
-                <el-button type="success active" size="medium" icon="el-icon-document-add" @click="addFiles"> Yes, add all files </el-button>
-                <el-button size="medium" icon="el-icon-close" @click="$emit('close')"> Nope, just cancel </el-button>
+                <el-button type="success active" size="medium" icon="el-icon-document-add" @click="addFiles"> {{ $t('dragAndDrop.yesAddAllFiles') }} </el-button>
+                <el-button size="medium" icon="el-icon-close" @click="$emit('close')"> {{ $t('dragAndDrop.nopeCancel') }} </el-button>
             </el-row>
         </div>
 
@@ -25,9 +25,9 @@
             <table class="table files" v-if="files && files.length">
                 <thead>
                     <tr>
-                        <th class="text-bold text-left"> Name </th>
+                        <th class="text-bold text-left"> {{ $t('common.name') }} </th>
                         <th style="width: 40px" />
-                        <th class="text-bold text-right"> Size </th>
+                        <th class="text-bold text-right"> {{ $t('common.size') }} </th>
                         <th style="width: 40px" />
                     </tr>
                 </thead>
@@ -68,9 +68,9 @@ export default {
         },
         title(){
             if( this.isDragged )
-                return "Select Files to add"
+                return this.$t('dragAndDrop.selectFilesToAdd')
 
-            return "Drag and Drop files"
+            return this.$t('dragAndDrop.dragAndDropFiles')
         },   
     },
 

@@ -1,7 +1,7 @@
 <template>
 <div class="titleBar">
     <div class="alternative_title_bar draggable">
-        <div class="title"> Remote Package Sender v2 </div>
+        <div class="title"> {{ $t('titleBar.title') }} </div>
     </div>
 
     <div class='mac' :class="{ 'chromatic' : platform == 'mac-chromatic' }" v-if="platform == 'mac' || platform =='mac-chromatic'">

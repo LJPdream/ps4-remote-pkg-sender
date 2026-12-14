@@ -1,36 +1,36 @@
 <template>
-<el-dialog title="Add file by URL" :visible.sync="show">
+<el-dialog :title="$t('addFileByUrl.title')" :visible.sync="show">
 
     <el-form :inline="true" label-width="150px" label-position="left">
-        <el-form-item label="Name">
+        <el-form-item :label="$t('addFileByUrl.name')">
           <el-input size="mini" v-model="form.name" autocomplete="off"></el-input>
         </el-form-item>
 
-        <el-form-item label="CUSA">
+        <el-form-item :label="$t('addFileByUrl.cusa')">
           <el-input size="mini" v-model="form.cusa" autocomplete="off"></el-input>
         </el-form-item>
 
-        <el-form-item label="URL">
+        <el-form-item :label="$t('addFileByUrl.url')">
           <el-input size="mini" v-model="form.url" autocomplete="off"></el-input>
         </el-form-item>
 
-        <el-form-item label="Type">
-          <el-select size="mini" v-model="form.region" placeholder="Type">
-            <el-option label="Game" value="game"></el-option>
-            <el-option label="Update" value="update"></el-option>
-            <el-option label="Patch" value="patch"></el-option>
-            <el-option label="DLC" value="dlc"></el-option>
-            <el-option label="Backport" value="bp"></el-option>
-            <el-option label="Backport 5.05" value="bp505"></el-option>
-            <el-option label="Backport 6.72" value="bp672"></el-option>
-            <el-option label="Backport 8.xx" value="bp8xx"></el-option>
+        <el-form-item :label="$t('addFileByUrl.type')">
+          <el-select size="mini" v-model="form.region" :placeholder="$t('addFileByUrl.type')">
+            <el-option :label="$t('addFileByUrl.game')" value="game"></el-option>
+            <el-option :label="$t('addFileByUrl.update')" value="update"></el-option>
+            <el-option :label="$t('addFileByUrl.patch')" value="patch"></el-option>
+            <el-option :label="$t('addFileByUrl.dlc')" value="dlc"></el-option>
+            <el-option :label="$t('addFileByUrl.backport')" value="bp"></el-option>
+            <el-option :label="$t('addFileByUrl.backport505')" value="bp505"></el-option>
+            <el-option :label="$t('addFileByUrl.backport672')" value="bp672"></el-option>
+            <el-option :label="$t('addFileByUrl.backport8xx')" value="bp8xx"></el-option>
           </el-select>
         </el-form-item>
     </el-form>
 
     <span slot="footer" class="dialog-footer">
-      <el-button size="mini" @click="hide">Cancel</el-button>
-      <el-button size="mini" type="primary" @click="add">Add</el-button>
+      <el-button size="mini" @click="hide">{{ $t('addFileByUrl.cancel') }}</el-button>
+      <el-button size="mini" type="primary" @click="add">{{ $t('addFileByUrl.add') }}</el-button>
     </span>
 
 </el-dialog>
@@ -68,7 +68,7 @@ export default {
                   file.status = 'in queue'
 
                 this.$message({
-                    message: file.name + ' is already in Queue',
+                    message: this.$t('addFileByUrl.alreadyInQueue', { name: file.name }),
                     type: 'warning'
                 })
             }
