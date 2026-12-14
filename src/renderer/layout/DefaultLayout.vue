@@ -79,7 +79,7 @@
 import { get } from 'vuex-pathify'
 import { shell } from 'electron'
 import links from '@/../config/links'
-import { ipcRenderer, remote } from 'electron'
+import { ipcRenderer } from 'electron'
 
 export default {
   name: 'DefaultLayout',

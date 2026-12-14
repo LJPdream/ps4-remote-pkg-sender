@@ -1,4 +1,4 @@
-import { app, session, BrowserWindow, Notification, ipcMain, globalShortcut, protocol } from 'electron'
+import { app, session, BrowserWindow, Notification, ipcMain, globalShortcut, protocol, dialog } from 'electron'
 import path from 'path'
 import { format as formatUrl } from 'url'
 
@@ -6,6 +6,29 @@ import helper from './helper'
 import menu from './menu'
 import tray from './tray'
 import store from './../renderer/store/index.js'
+
+// Renderer needs the userData path to read/write vuex.json now that
+// electron.remote (used by electron-store@2) no longer exists.
+ipcMain.on('get-user-data-path', (event) => {
+  event.returnValue = app.getPath('userData')
+})
+
+// Electron 14+ removed the `remote` module; handle the folder picker via IPC.
+ipcMain.handle('select-directory', async () => {
+  const result = await dialog.showOpenDialog({ properties: ['openDirectory'] })
+  return { canceled: result.canceled, filePaths: result.filePaths }
+})
+
+// Electron 14+ removed the `remote` module; handle window controls via IPC.
+ipcMain.on('window-control', (event, action) => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if(!win) return
+  if(action === 'close') win.close()
+  else if(action === 'minimize') win.minimize()
+  else if(action === 'maximize'){
+    win.isMaximized() ? win.unmaximize() : win.maximize()
+  }
+})
 
 // import './crashReporter'
 

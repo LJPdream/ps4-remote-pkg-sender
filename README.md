@@ -12,6 +12,9 @@ Based on Electron, Webpack, Vue, Express, Axios, Element-UI and Node this does n
 dependencies. With this we can createa a cross platform application that works on mac, linux and Windows
 and provides a nice GUI.  
 
+> **macOS**: current builds require macOS 13 (Ventura) or newer and are **Apple Silicon (arm64) only**.
+> Intel Macs and older macOS versions need an earlier release.
+
 ![PS4 Package Sender Main Application Windows](https://github.com/Gkiokan/ps4-remote-pkg-sender/blob/master/screenshot.jpg)
 
 [![Full Changelog](https://img.shields.io/badge/Checkout%20-All%20Changelogs-yellow)](Changelog.md)

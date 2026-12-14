@@ -1,5 +1,19 @@
 # PS4 Remote PKG Sender v2  - Changelog
 
+### Unreleased
+#### macOS / Apple Silicon adaptation
+        Electron upgraded 8.5.5 -> 45.7.0 (Chromium 156 / Node 24, macOS 13+).
+        macOS builds are now arm64-only (DMG + ZIP); Intel x64 / universal builds dropped.
+        Replaced node-sass with dart-sass so installs work on Apple Silicon and Node 24.
+        Fixed webpack 4 hashing on modern Node (OpenSSL legacy provider).
+        Windows/Linux drop obsolete ia32 / armv7l targets, keeping x64.
+        Added minimumSystemVersion 13.0.0 to macOS packages.
+        Migrated removed Electron 'new-window' API to setWindowOpenHandler.
+        Replaced optional chaining in Vue templates for webpack 4 compatibility.
+        Fixed white screen on startup: Electron 12+ contextIsolation breaks renderer require/module; disabled it.
+        Fixed infinite store retry: electron-store@2 needs removed electron.remote; renderer now reads vuex.json via IPC.
+        Migrated removed remote module: window controls and folder picker now use IPC.
+
 ### v2.10.4
 #### macOS 14.4+ fixes
         The latest mac OS Version 14.4+ has a couple dependency changes that break the application.  

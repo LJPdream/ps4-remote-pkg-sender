@@ -92,10 +92,10 @@
 
     <el-table-column prop="name" label="Name">
         <template slot-scope="scope">
-            {{ scope.row.name }} <small v-if="scope.row.sfo?.readSFOHeader">(v{{ scope.row.sfo.APP_VER}})</small>
-            <el-tag size="small" :type="$helper.getAppStoreType(scope.row.sfo.CATEGORY)" style="margin-left: 10px; margin-bottom: 3px;" v-if="scope.row.sfo?.readSFOHeader">{{ scope.row.sfo.CATEGORY }}</el-tag>
+            {{ scope.row.name }} <small v-if="scope.row.sfo && scope.row.sfo.readSFOHeader">(v{{ scope.row.sfo.APP_VER}})</small>
+            <el-tag size="small" :type="$helper.getAppStoreType(scope.row.sfo.CATEGORY)" style="margin-left: 10px; margin-bottom: 3px;" v-if="scope.row.sfo && scope.row.sfo.readSFOHeader">{{ scope.row.sfo.CATEGORY }}</el-tag>
             
-            <div v-if="scope.row.sfo?.readSFOHeader">                
+            <div v-if="scope.row.sfo && scope.row.sfo.readSFOHeader">                
                 <el-tag size="small" type="info"> {{ scope.row.sfo.CONTENT_ID}} </el-tag>
             </div>
         </template>

@@ -97,7 +97,7 @@
 <script>
 import { get, sync } from 'vuex-pathify'
 import { throttle } from 'lodash'
-import { remote, ipcRenderer } from 'electron'
+import { ipcRenderer } from 'electron'
 
 export default {
     name: 'ServerConfig',
@@ -166,7 +166,7 @@ export default {
         },
 
         async selectBasePath(){
-            let path = await remote.dialog.showOpenDialog({ properties: ['openDirectory'] })
+            let path = await ipcRenderer.invoke('select-directory')
 
             if( path && !path.canceled )
                 this.server.base_path = path.filePaths[0]

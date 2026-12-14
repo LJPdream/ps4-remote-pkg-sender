@@ -69,7 +69,10 @@ export default {
             webPreferences: {
                 allowRunningInsecureContent: true,
                 nodeIntegration: true,
-                enableRemoteModule: true,
+                // Electron 12+ defaults contextIsolation to true, which removes
+                // require/module/process from the renderer main world. This app's
+                // index.html, renderer.js and store rely on Node globals.
+                contextIsolation: false,
             }
         }
 
@@ -96,42 +99,28 @@ export default {
     },
 
     autocloseAfterDownload(window){
-        // window.webContents.on('new-window', (createEvent, contents) => {
-        //     console.log("Web content created")
-        //     console.log(createEvent.sender)
-        //     console.log(contents)
-        //
-        //     let newWindow = BrowserWindow.fromWebContents(createEvent.sender)
-        //     console.log(newWindow)
-        //     newWindow.setContentSize(10,10)
-        // })
-
-        window.webContents.on('new-window', (event, url) => {
+        // Electron 22+ removed webContents 'new-window'; use setWindowOpenHandler instead.
+        window.webContents.setWindowOpenHandler(() => {
             console.log("Open New Window with autoclose after download")
-            event.preventDefault()
-
-            var win = new BrowserWindow({ 
-                show: true, 
-                frame: false,
-                icon: nativeImage.createFromDataURL(this.getAppIconPath()),
-                webPreferences: {
-                    allowRunningInsecureContent: false,
-                    nodeIntegration: true,
-                    enableRemoteModule: true,
-                    webviewTag: true,
+            return {
+                action: 'allow',
+                overrideBrowserWindowOptions: {
+                    show: true,
+                    frame: false,
+                    icon: nativeImage.createFromDataURL(this.getAppIconPath()),
+                    webPreferences: {
+                        allowRunningInsecureContent: false,
+                        nodeIntegration: true,
+                        contextIsolation: false,
+                        webviewTag: true,
+                    }
                 }
-            })
+            }
+        })
 
+        window.webContents.on('did-create-window', (win) => {
             win.webContents.setUserAgent("StoreHAX")
-            win.once('ready-to-show', () => win.show())
-            win.loadURL(url)
-            // win.webContents.downloadURL(url)
-            // win.openDevTools()
-
-            console.log("Set New Window url to ", url)
-
-            win.webContents.session.on('will-download', (event, item, webContents) => {
-                // console.log("Download started for ", item)
+            win.webContents.session.on('will-download', (event, item) => {
                 item.once('done', (event, state) => {
                     console.log("Item download state ", state)
                     win.destroy()

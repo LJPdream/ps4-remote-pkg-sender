@@ -6,7 +6,7 @@
 import './scss/app.scss';
 // import "@fortawesome/fontawesome-free/js/all";
 import { get } from 'vuex-pathify'
-import { remote, ipcRenderer, shell } from 'electron'
+import { ipcRenderer, shell } from 'electron'
 import url from 'url'
 import axios from 'axios'
 import path from 'path'

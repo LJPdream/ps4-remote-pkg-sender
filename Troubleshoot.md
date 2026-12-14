@@ -13,6 +13,10 @@ Go to System Settings `Preferences > Security > General`
 There should be the app listed as blocked. You can explicity allow it then to run.  
 Don't worry. My app is clean and open source.  Once I get money for the certificate I will fix that.  
 
+## I'm on an Intel Mac or an older macOS
+Current builds are native Apple Silicon (arm64) only and require macOS 13 (Ventura) or newer.  
+On Intel Macs or macOS 12 and older, use an earlier release (v2.10.4 or below).  
+
 ## I can't run the app because windows blocks the app
 Even windows need a paid certificate to have it signed, its the same circumstance as on mac.  
 Extend the window and allow the app to be run.  

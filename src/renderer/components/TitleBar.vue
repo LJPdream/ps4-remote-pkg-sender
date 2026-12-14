@@ -20,7 +20,7 @@
 
 <script>
 import os from 'os'
-import { remote } from 'electron'
+import { ipcRenderer } from 'electron'
 import { get } from 'vuex-pathify'
 
 export default {
@@ -50,33 +50,16 @@ export default {
               this.platform = this.style
         },
 
-        getWindow(){
-            return remote.getCurrentWindow()
-        },
-
         close(){
-            this.getWindow().close()
+            ipcRenderer.send('window-control', 'close')
         },
 
         min(){
-            this.getWindow().minimize()
+            ipcRenderer.send('window-control', 'minimize')
         },
 
         max(){
-            var window = this.getWindow()
-
-
-            if (!window.isMaximized())
-               window.maximize()
-            else
-               window.unmaximize()
-
-            return
-
-            if(!window.isFullScreen())
-              window.setFullScreen(true)
-            else
-              window.setFullScreen(false)
+            ipcRenderer.send('window-control', 'maximize')
         },
 
     }
