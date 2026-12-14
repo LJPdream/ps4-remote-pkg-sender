@@ -39,7 +39,9 @@ jobs:
         run: npm ci
 
       - name: Build renderer + main and package macOS app
-        run: npm run build:mac
+        # package.json 保留了上游的 build.publish（gkiokan/...）。CI 下 electron-builder 会
+        # 隐式触发发布、去找 GH_TOKEN 并试图上传到错误的仓库；显式关闭，Release 由下面的 action 负责。
+        run: npm run build:mac -- --publish never
 
       - name: List build outputs
         run: ls -lh release

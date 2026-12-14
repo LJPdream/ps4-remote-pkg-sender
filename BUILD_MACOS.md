@@ -50,7 +50,7 @@ CI 环境没有 Apple Developer ID 证书，构建时设置 `CSC_IDENTITY_AUTO_D
 
 ```bash
 npm ci
-npm run build:mac
+npm run build:mac -- --publish never
 ```
 
 产物在 `release/`：`PS4 Remote PKG Sender V2-<version>-arm64.dmg`、`.zip`、`.blockmap` 和用于自动更新的 `latest-mac.yml`。
@@ -60,6 +60,7 @@ npm run build:mac
 ## 常见问题
 
 - **Actions 里 `npm ci` 失败**：确认 `package-lock.json` 与 `package.json` 同步；本地先跑一次 `npm ci`。
+- **构建最后报 `GitHub Personal Access Token is not set` / GH_TOKEN**：`package.json` 保留了上游的 `build.publish` 配置，CI 或本机有 CI 环境变量时 electron-builder 会隐式触发发布。构建命令必须带 `-- --publish never`，发布交给 `softprops/action-gh-release`。
 - **打 tag 后没有 Release**：标签必须以 `v` 开头；检查仓库 Settings → Actions → Workflow permissions 是否允许读写（`contents: write`）。
 - **下载的 dmg 提示已损坏 / 打不开**：先按上面「安装未签名的 dmg」处理；仍失败则对比 Actions 运行页的 artifact 是否完整，必要时重新下载。
 - **想改构建目标/最低系统版本**：改 `package.json` 的 `build.mac`（当前 arm64 + macOS 13.0），不需要改工作流。
