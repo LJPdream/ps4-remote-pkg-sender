@@ -19,9 +19,11 @@ jobs:
   build:
     name: Build macOS arm64 DMG
     # macos-14 已于 2026-11-02 退役，队列直接拒绝（"configuration ... is not supported"）。
-    # macos-15 虽仍受支持，但 arm64 容量不足时会排队 15 分钟后被取消；改用同样受支持的
-    # macos-latest（macOS 26, Apple Silicon）池。
-    runs-on: macos-latest
+    # macos-latest（macOS 26）的 arm64 池在 run #4/#5 连续两次 15 分钟没分到 runner 被取消
+    # （"The job was not acquired by Runner of type hosted"）；而 run #3 在 macos-15 上
+    # 秒分配 runner 并跑完了打包（当时只败在已修复的 electron-builder 隐式发布）。
+    # 固定用显式编号的 macos-15，避免 macos-latest 漂移和 macOS 26 池的容量问题。
+    runs-on: macos-15
     timeout-minutes: 30
     env:
       # CI 上没有 Developer ID 证书，跳过签名身份查找，产出未签名 dmg

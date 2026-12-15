@@ -4,7 +4,7 @@
 
 ## 构建工作流
 
-工作流文件：[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)，在 `macos-latest`（macOS 26，Apple Silicon 原生）runner 上运行。GitHub 已于 2026-11-02 退役 `macos-14` 镜像，继续使用会在分配 runner 前就被取消；`macos-15` 仍受支持但 arm64 容量紧张时可能长时间排队。
+工作流文件：[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)，在 `macos-15`（Apple Silicon）runner 上运行。GitHub 已于 2026-11-02 退役 `macos-14` 镜像，继续使用会在分配 runner 前就被取消；`macos-latest`（macOS 26）的 arm64 池曾连续两次 15 分钟未分配到 runner 而被取消（`The job was not acquired by Runner of type hosted`），所以固定使用能正常分配 runner 的 `macos-15`，不要改回 `macos-latest`。
 
 | 触发方式 | 行为 |
 |---|---|
@@ -60,6 +60,7 @@ npm run build:mac -- --publish never
 ## 常见问题
 
 - **Actions 里 `npm ci` 失败**：确认 `package-lock.json` 与 `package.json` 同步；本地先跑一次 `npm ci`。
+- **Actions 里 job 排队约 15 分钟后被取消，提示 `The job was not acquired by Runner of type hosted`**：GitHub 托管 macOS arm64 runner 容量不足，与代码无关。当前固定 `macos-15`；若再次长时间排队，稍后重跑或换时间重跑，不要改用 `macos-latest`（macOS 26 池同样容量紧张，且版本会漂移）。
 - **构建最后报 `GitHub Personal Access Token is not set` / GH_TOKEN**：`package.json` 保留了上游的 `build.publish` 配置，CI 或本机有 CI 环境变量时 electron-builder 会隐式触发发布。构建命令必须带 `-- --publish never`，发布交给 `softprops/action-gh-release`。
 - **打 tag 后没有 Release**：标签必须以 `v` 开头；检查仓库 Settings → Actions → Workflow permissions 是否允许读写（`contents: write`）。
 - **下载的 dmg 提示已损坏 / 打不开**：先按上面「安装未签名的 dmg」处理；仍失败则对比 Actions 运行页的 artifact 是否完整，必要时重新下载。
