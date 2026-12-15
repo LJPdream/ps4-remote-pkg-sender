@@ -179,6 +179,11 @@ function showWindow(data){
       windows.info.show()
 }
 
+// before-quit fires again when window-all-closed calls app.quit() after the
+// timeout below has closed all windows. By then every entry in `windows` is
+// null, so the cleanup must only run once.
+let isQuitting = false
+
 // quit application when all windows are closed
 app.on('window-all-closed', () => {
   console.log("All windows are closed. Kill all processes.")
@@ -192,15 +197,25 @@ app.on('window-all-closed', () => {
 
 // fix quit issue when open windows are left
 app.on('before-quit', (event) => {
+  if (isQuitting) {
+    return
+  }
+  isQuitting = true
+
   console.log("Closing applications")
 
   console.log("Closing Server")
-  windows.server.webContents.send('server', 'stop')
+  if (windows.server && !windows.server.isDestroyed()) {
+    windows.server.webContents.send('server', 'stop')
+  }
 
   setTimeout(() => {
     Object.values(windows).map( (win) => {
       if(!win){
           return console.log("No win object")
+      }
+      if(win.isDestroyed()){
+          return console.log("Window already destroyed")
       }
 
       win.removeAllListeners('close')

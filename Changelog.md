@@ -1,6 +1,9 @@
 # PS4 Remote PKG Sender v2  - Changelog
 
 ### Unreleased
+#### Quit crash fix
+        Fixed "Cannot read properties of null (reading 'webContents')" on quit. The cleanup in before-quit now runs only once and skips windows that are already gone, instead of failing when window-all-closed triggers a second quit.
+
 #### Simplified Chinese localization
         Added Simplified Chinese (zh-CN) language pack.
         Wired vue-i18n into the app: UI strings use $t() and switch instantly when the language changes.
