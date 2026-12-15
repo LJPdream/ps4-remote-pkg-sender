@@ -111,10 +111,10 @@
           ]
         },
         {
-          "target": "snap"
-        },
-        {
-          "target": "deb"
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },

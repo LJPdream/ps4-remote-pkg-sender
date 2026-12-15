@@ -5,7 +5,7 @@
 [![version](https://img.shields.io/github/package-json/v/gkiokan/ps4-remote-pkg-sender)](https://github.com/Gkiokan/ps4-remote-pkg-sender/releases)  
 [![downloads](https://img.shields.io/github/downloads/gkiokan/ps4-remote-pkg-sender/total)](https://github.com/Gkiokan/ps4-remote-pkg-sender/releases)
 [![last_commit](https://img.shields.io/github/last-commit/gkiokan/ps4-remote-pkg-sender)](https://github.com/Gkiokan/ps4-remote-pkg-sender)
-[![build macOS dmg](https://github.com/LJPdream/ps4-remote-pkg-sender/actions/workflows/build-macos.yml/badge.svg)](https://github.com/LJPdream/ps4-remote-pkg-sender/actions/workflows/build-macos.yml)
+[![build desktop apps](https://github.com/LJPdream/ps4-remote-pkg-sender/actions/workflows/build-desktop.yml/badge.svg)](https://github.com/LJPdream/ps4-remote-pkg-sender/actions/workflows/build-desktop.yml)
 
 This application has been highly inspired by @irefuse and is a full refactored version of the orginal repo.  
 
@@ -16,9 +16,9 @@ and provides a nice GUI.
 > **macOS**: current builds require macOS 13 (Ventura) or newer and are **Apple Silicon (arm64) only**.
 > Intel Macs and older macOS versions need an earlier release.
 
-### macOS builds (Apple Silicon / arm64)
+### Desktop builds (macOS / Windows / Linux)
 
-Automated builds run on GitHub Actions: pushes to `master` and `v*` tags build a macOS 13+ arm64 `.dmg` / `.zip`; `v*` tags also publish a GitHub Release. See the [macOS build & download guide](BUILD_MACOS.md) (中文) for artifacts, release steps and how to open the unsigned dmg.
+Automated builds run on GitHub Actions: pushes to `master` and `v*` tags build **macOS** (arm64, `.dmg` / `.zip`), **Windows** (x64, portable `.exe` / `.zip`) and **Linux** (x64, `.AppImage` / `.deb`); `v*` tags also publish a GitHub Release with all platforms' assets. See the [desktop build & download guide](BUILD_DESKTOP.md) (中文) for artifacts, release steps and how to open the unsigned builds.
 
 ![PS4 Package Sender Main Application Windows](https://github.com/Gkiokan/ps4-remote-pkg-sender/blob/master/screenshot.jpg)
 
