@@ -1,6 +1,6 @@
 # PS4 Remote PKG Sender v2  - Changelog
 
-### Unreleased
+### v2.10.5
 #### Quit crash fix
         Fixed "Cannot read properties of null (reading 'webContents')" on quit. The cleanup in before-quit now runs only once and skips windows that are already gone, instead of failing when window-all-closed triggers a second quit.
 
@@ -22,6 +22,10 @@
         Fixed white screen on startup: Electron 12+ contextIsolation breaks renderer require/module; disabled it.
         Fixed infinite store retry: electron-store@2 needs removed electron.remote; renderer now reads vuex.json via IPC.
         Migrated removed remote module: window controls and folder picker now use IPC.
+
+#### Desktop builds
+        GitHub Actions now builds macOS arm64 (dmg/zip), Windows x64 (portable exe/zip) and Linux x64 (AppImage/deb) on every push to master.
+        Pushing a v* tag publishes all three platforms' packages in one GitHub Release.
 
 ### v2.10.4
 #### macOS 14.4+ fixes
