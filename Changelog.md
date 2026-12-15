@@ -1,5 +1,16 @@
 # PS4 Remote PKG Sender v2  - Changelog
 
+### Unreleased
+#### Performance upgrade (assessed Rust rewrite, kept in JS)
+        Benchmarked the hot paths first; the measured bottlenecks were JS/architecture, not CPU-bound JS. No Rust introduced.
+        File serving now uses one catch-all route + Map lookup instead of rebuilding the express Router with 2 routes per PKG on every list change.
+        Directory scan and SFO parsing are async with bounded concurrency, a single fd per PKG, and an SFO cache keyed by path+mtime+size.
+        icon0.png is cached in a byte-bounded LRU.
+        Install progress logs and PS4/Server log buffers are capped; poll payloads are frozen so Vue does not observe them.
+        Fixed interval cleanup on reset/clear (the interval map was an array indexed by filename and resetAll never cleared it); intervals are now keyed by file path so same-named files in different folders do not share a timer.
+        Review fixes: Map lookup keeps express's case-insensitive and optional trailing-slash matching; the SFO cache follows symlink targets; concurrent scans stop scheduling new work after a failure; PKG header/icon reads handle short reads and exact icon sizes.
+        Added node:test unit tests (`npm test`) and `npm run bench`; see bench/RESULTS.md for numbers and the Rust decision gate.
+
 ### v2.10.5
 #### Quit crash fix
         Fixed "Cannot read properties of null (reading 'webContents')" on quit. The cleanup in before-quit now runs only once and skips windows that are already gone, instead of failing when window-all-closed triggers a second quit.

@@ -1,60 +1,30 @@
 import Vue from 'vue'
 import fs from 'fs'
-import { promises as fs_ } from 'fs'
+import { promises as fs_ } from 'fs'
 import path from 'path'
 import store from './../store'
-import { getPs4PkgInfo } from "@njzy/ps4-pkg-info"
+import scanLib from '../../shared/scan-library.js'
 
-const getFiles = (folder, deep = false) => {
-    const files = [];
-
-    try {
-        const fileObjects = fs.readdirSync(folder, { withFileTypes: true });
-
-        for (const fileObject of fileObjects) {
-            const file = fileObject.name;
-
-            const forbidden = ['$RECYCLE.BIN', 'desktop.ini', '.Spotlight', '.Spotlight-V100', '.Trashes', '.Trash', 'Thumbs.db', '.DS_Store'].includes(file);
-
-            if (forbidden) {
-                continue;
-            }
-
-            const fullPath = path.join(folder, file);
-
-            if (fileObject.isDirectory() && deep) {
-                const nestedFiles = getFiles(fullPath, deep);
-                files.push(...nestedFiles);
-            } else {
-                files.push(fullPath);
-            }
-        }
-    } catch (e) {
-        console.log("Error reading folder", folder);
-        console.log(e);
-    }
-
-    console.log("Found " + files.length + " Files");
-
-    return files;
-};
+const getFiles = scanLib.getFiles
 
 let o = {
 
     async getFilesFromBasePath(folder='', scan_subdir=false){
         if(!folder){
-            console.log("::fs | No base_path given for the server.")
-            return
+            console.log("::fs | No base_path given for the server.")
+            return []
         }
 
         console.log("Loading Files from Subdirectory", scan_subdir)
         console.log("Loading Directory files in ", folder)
 
-        let files = (await getFiles(folder, scan_subdir))
-            .filter( file => this.isPKG(file) )
-            .map( item => this.createItem(item, folder) )
-
-        files = await Promise.all(files)
+        // Directory walk, SFO parsing and caching live in src/shared/scan-library.js:
+        // async fs, bounded concurrency, one fd per PKG, SFO cache by mtime+size.
+        let files = await scanLib.scanPkgDirectory(folder, {
+            scanSubdir: scan_subdir,
+            readSFOHeader: store.getters['app/getReadSFOHeader'],
+            shouldPrefix: store.getters['app/getPrefixFullPath'],
+        })
 
         console.log("Found files " + files.length)
 
@@ -83,12 +53,10 @@ let o = {
         console.log("Walking Directory", folder)
         const files = fs.readdirSync(folder);
         files
-              // .filter( item => item.includes('.pkg') )
-              // .filter( item => this.isFile(item) )
               .forEach((file) => {
                   let filePath = path.join(folder, file);
                   let fullPath = path.resolve(folder, file)
-                  let isDir    = fs_.lstatSync(filepath).isDirectory()
+                  let isDir    = fs.lstatSync(filePath).isDirectory()
 
                   console.log(fullPath, filePath)
 
@@ -105,77 +73,15 @@ let o = {
         return files
     },
 
-    isFile(item) {
-        return !!path.extname(item)
-    },
+    isFile: scanLib.isFile,
 
-    isPKG(item){
-        return path.extname(item).includes('pkg')
-    },
+    isPKG: scanLib.isPKG,
 
     async createItem(item, folder=''){
-        // console.log("Create Item", item)
-        const shouldPrefix  = store.getters['app/getPrefixFullPath']
-        const readSFOHeader = store.getters['app/getReadSFOHeader']
-
-        // console.log(":: fs | Create File Item", item)
-        let isFile = this.isFile(item)
-
-        if(!isFile) return false
-
-        let fileName = path.basename(item)
-        let fullPath = path.resolve(folder, item)
-        let patchedFilename; // = shouldPrefix ? fullPath.replace(/[^a-zA-Z0-9-_./]/g, '') : fileName.replace(/[^a-zA-Z0-9-_.]/g, '');
-
-        if(shouldPrefix){
-            patchedFilename = (fullPath.charAt(0) == "/") ? fullPath.substr(1).replace(/[^a-zA-Z0-9-_./]/g, '') : fullPath.replace(/[^a-zA-Z0-9-_./]/g, '')
-        }
-        else {
-            patchedFilename = fileName.replace(/[^a-zA-Z0-9-_.]/g, '');
-        }
-
-        let stats = fs.lstatSync(fullPath)
-        let size  = this.formatBytes(stats.size, 2)
-        let regex = /(CUSA\d{5})/i
-
-        // let cusa  = regex.test(fileName) ? fileName.match(regex)[0] : 'not found' // overhead?
-        let searchCUSA = fileName.match(/(CUSA\d{5})/i)
-        let cusa = searchCUSA ? searchCUSA[0].toUpperCase() : ''
-
-        // #todo get pkg deep info with https://github.com/dexter85/ps4-pkg-info        
-        let sfo = { readSFOHeader }
-
-        if( readSFOHeader ){
-            sfo = await this.getItemSFO(item)
-            cusa  = sfo.TITLE_ID            
-        }
-
-        // title location 0x40 to 0x63
-        // cusa location 0x47 to 0x4F
-
-        let finalItem = {
-            name: fileName,
-            status: 'n/a',
-            percentage: 0,
-            rest: 0,
-            task: '',
-            ext: path.extname(item),
-            path: fullPath,
-            url: null,
-            type: 'local',
-            cusa,
-            isFile,
-            patchedFilename,
-            sizeInBytes: stats.size,
-            size,
-            logs: [],
-            sfo,
-            image: null
-            // stats,
-        }
-
-        // console.log(finalItem)
-        return finalItem
+        return scanLib.createItem(item, folder, {
+            readSFOHeader: store.getters['app/getReadSFOHeader'],
+            shouldPrefix: store.getters['app/getPrefixFullPath'],
+        })
     },
 
     createItemFromHBLegacy(item, root=''){
@@ -270,21 +176,27 @@ let o = {
     },
 
     async createItemFromDraggedFile(draggedFilePath){
-        const readSFOHeader = store.getters['app/getReadSFOHeader']        
-        
+        const readSFOHeader = store.getters['app/getReadSFOHeader']
+
         let name            = path.basename(draggedFilePath)
         let patchedFilename = name.replace(/[^a-zA-Z0-9-_.]/g, '')
-        let size            = this.getFileSize(draggedFilePath, 2, true)
+        let stats           = await fs_.stat(draggedFilePath)
+        let size            = stats.size
         let searchCUSA      = name.match(/(CUSA\d{5})/i)
-        let cusa            = searchCUSA ? searchCUSA[0].toUpperCase() : ''      
-        
+        let cusa            = searchCUSA ? searchCUSA[0].toUpperCase() : ''
+
         let sfo = { readSFOHeader }
 
         if( readSFOHeader ){
-            sfo = await this.getItemSFO(draggedFilePath)
-            cusa  = sfo.TITLE_ID
-        }        
-        
+            try {
+                sfo = await scanLib.readSfoCached(draggedFilePath, stats)
+                cusa = sfo.TITLE_ID
+            }
+            catch(e){
+                console.error('Error in PKG Extraction: ' + e)
+            }
+        }
+
         return {
             name,
             status: 'Dragged',
@@ -308,43 +220,22 @@ let o = {
     },
 
     async getItemSFO(item, keys=[]){
-        let sfoKeys = ['APP_TYPE', 'APP_VER', 'ATTRIBUTE', 'ATTRIBUTE2', 'CATEGORY', 'CONTENT_ID', 'PUBTOOLINFO', 'PUBTOOLMINVER', 'PUBTOOLVER', 'SYSTEM_VER', 'TITLE', 'TITLE_ID', 'VERSION']
-        let sfo = { readSFOHeader: true }
+        let sfo = { readSFOHeader: true }
 
         try {
-            let s = await getPs4PkgInfo(item, { generateBase64Icon: false })
-                .catch( e => {
-                    console.error("Error in PKG Extraction: "+ e)
-                })            
-
-            if( s ){
-                // console.log("Found sfo header for " + fileName)
-                // image = s.icon0Raw                
-                sfoKeys.forEach( x => sfo[x] = s.paramSfo[x] )                 
-            }
-            else {
-                console.log("Hops, no s object for sfo information")
-            }
+            const stats = await fs_.stat(item)
+            const parsed = await scanLib.readSfoCached(item, stats)
+            scanLib.SFO_KEYS.forEach( x => sfo[x] = parsed[x] )
         }
         catch (e){
             console.error(e)
             return sfo
         }
-        
+
         return sfo
     },
 
-    formatBytes(bytes=null, decimals=2, k=1000) {
-        if (!bytes) return 'n/a';
-        if (bytes === 0) return '0 Bytes';
-
-        const dm = decimals < 0 ? 0 : decimals;
-        const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-    },
+    formatBytes: scanLib.formatBytes,
 
 }
 

@@ -14,7 +14,9 @@
     "dist": "cross-env NODE_OPTIONS=--openssl-legacy-provider electron-webpack && electron-builder --dir",
     "publish": "electron-builder --mac --linux --win --publish onTag",
     "webpack": "cross-env NODE_OPTIONS=--openssl-legacy-provider electron-webpack",
-    "watch": "cross-env NODE_OPTIONS=--openssl-legacy-provider electron-webpack dev"
+    "watch": "cross-env NODE_OPTIONS=--openssl-legacy-provider electron-webpack dev",
+    "test": "node --test test/*.test.js",
+    "bench": "node --expose-gc bench/run.js"
   },
   "devDependencies": {
     "@babel/core": "^7.24.5",

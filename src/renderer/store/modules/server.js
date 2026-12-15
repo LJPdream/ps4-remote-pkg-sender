@@ -1,5 +1,6 @@
 import { make } from 'vuex-pathify'
 import fs from './../../plugins/fs.js'
+import { pushCapped, DEFAULT_SERVER_LOG_LIMIT } from '../../../shared/log-ring.js'
 
 export const state = {
     files: [],
@@ -20,7 +21,7 @@ export const mutations = {
     ...make.mutations(state),
 
     addLog(state, payload){
-      state.logs.unshift(payload)
+      pushCapped(state.logs, payload, DEFAULT_SERVER_LOG_LIMIT)
     },
 
     resetLogs(state){

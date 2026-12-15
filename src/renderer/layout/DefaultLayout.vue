@@ -206,7 +206,7 @@ export default {
         this.draggedFiles = []
       },
 
-      drop(e){
+      async drop(e){
         e.preventDefault();
         e.stopPropagation();        
 
@@ -218,7 +218,7 @@ export default {
                 files.push(f.path);
             }
             else {
-                let filesInFolder = this.$fs.getFiles(f.path, true).filter( file => this.$fs.isPKG(file) )
+                let filesInFolder = (await this.$fs.getFiles(f.path, true)).filter( file => this.$fs.isPKG(file) )
                 // console.log("Files in Folder", f.path, filesInFolder)
                 files.push(...filesInFolder)
             }

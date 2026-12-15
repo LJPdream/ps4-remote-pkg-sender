@@ -20,6 +20,13 @@ and provides a nice GUI.
 
 Automated builds run on GitHub Actions: pushes to `master` and `v*` tags build **macOS** (arm64, `.dmg` / `.zip`), **Windows** (x64, portable `.exe` / `.zip`) and **Linux** (x64, `.AppImage` / `.deb`); `v*` tags also publish a GitHub Release with all platforms' assets. See the [desktop build & download guide](BUILD_DESKTOP.md) (中文) for artifacts, release steps and how to open the unsigned builds.
 
+### Performance & tests
+
+    npm test          # node:test unit tests (pkg-info, route table, scan cache, http contract)
+    npm run bench     # benchmark suite; writes bench/results/<label>.json
+
+See [bench/RESULTS.md](bench/RESULTS.md) for baseline vs optimized numbers and the Rust rewrite assessment.
+
 ![PS4 Package Sender Main Application Windows](https://github.com/Gkiokan/ps4-remote-pkg-sender/blob/master/screenshot.jpg)
 
 [![Full Changelog](https://img.shields.io/badge/Checkout%20-All%20Changelogs-yellow)](Changelog.md)

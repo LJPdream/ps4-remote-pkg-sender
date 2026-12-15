@@ -25,6 +25,7 @@
 
 <script>
 import fs from 'fs'
+import { promises as fsp } from 'fs'
 import path from 'path'
 import { get, sync } from 'vuex-pathify'
 import { shell, ipcRenderer } from 'electron'
@@ -36,7 +37,12 @@ import Logs from './components/Logs'
 import Files from './components/Files'
 import Debug from './components/Debug'
 import Routes from './components/Routes'
-import { getPs4PkgInfo } from "@njzy/ps4-pkg-info"
+import { FileRouteTable } from '../../../shared/route-table.js'
+import { createFileHandler } from '../../../shared/file-handler.js'
+import { readPkgInfo } from '../../../shared/pkg-info.js'
+import { ByteLruCache } from '../../../shared/icon-cache.js'
+
+const iconCache = new ByteLruCache()
 
 export default {
     name: 'Server',
@@ -55,6 +61,7 @@ export default {
             app: null,
             server: null,
             router: null,
+            table: null,
         }
     }},
 
@@ -141,7 +148,17 @@ export default {
 
             this.host.app = app
             this.host.router = express.Router()
+            this.host.table = new FileRouteTable()
             // this.host.server = server
+
+            // Routes are registered exactly once. The file list is served through
+            // one catch-all route backed by a Map (see createPaths), instead of
+            // rebuilding the express Router and registering 2N routes per file.
+            this.addCORSHandler()
+            this.addHearthbeatEndpoint()
+            this.addFileRoute()
+            this.addRouterMiddleware()
+
             this.$store.dispatch('server/addLog', "Created Server and Router")
         },
 
@@ -164,8 +181,6 @@ export default {
             this.host.server = await this.host.app.listen(this.port, () => {
                 this.$store.dispatch('server/addLog', this.$t('serverWindow.serverRunning', { ip: this.ip, port: this.port }))
                 this.$store.dispatch('server/setStatus', 'running')
-                this.addCORSHandler()
-                this.addRouterMiddleware()
                 this.createPaths()
             })
             .on('error', (e) => {
@@ -214,21 +229,20 @@ export default {
         },
 
         createPaths(){
-            this.host.router = new express.Router()
-            this.$store.dispatch('server/setRoutes', [])
-            this.addHearthbeatEndpoint()
-            this.addFilesFromBasePath()
-            this.addDraggedFilesToServer()
-            this.$store.dispatch('server/setRoutes', this.getRegisteredRoutes())
-        },
+            // Rebuild only the lookup table, never the express Router.
+            const table = new FileRouteTable()
+            const servingFiles = this.buildServingFiles(this.serverFiles, '', table)
+            const draggedServingFiles = this.buildServingFiles(this.draggedFiles, 'dragged/', table)
+            this.host.table = table
 
-        getRegisteredRoutes(){
-            return this.host.router.stack.filter(r => r.route).map(r => r.route.path)
+            this.$store.dispatch('server/setServingFiles', servingFiles)
+            this.$store.dispatch('server/setDraggedServingFiles', draggedServingFiles)
+            this.$store.dispatch('server/setRoutes', table.list(['/hb']))
         },
 
         addHearthbeatEndpoint(){
             this.$store.dispatch('server/addLog', "Create Hearthbeat endpoint")
-            this.host.router.get('/hb', function(request, response){
+            this.host.router.get('/hb', (request, response) => {
                 response.status(200).json({
                     remoteAddress: request.connection.remoteAddress,
                     remotePort: request.connection.remotePort,
@@ -239,48 +253,26 @@ export default {
             })
         },
 
-        addFilesFromBasePath(){
-            this.$store.dispatch('server/addLog', "Reset serving files list")
-            let servingFiles = []
-
-            this.$store.dispatch('server/addLog', "Found " + this.serverFiles.length + " files at base path")
-
-            this.serverFiles.map( file => {
-                servingFiles.push(this.addFileEndpoint(file))
-            })
-
-            this.$store.dispatch('server/addLog', "Serving " + servingFiles.length + " files from base path")
-            this.$store.dispatch('server/setServingFiles', servingFiles)            
+        addFileRoute(){
+            const handler = createFileHandler(
+                () => this.host.table,
+                (file, request, response) => this.fileImageCallbackResponse(file, request, response)
+            )
+            this.host.router.get('*', handler)
         },
 
-        addDraggedFilesToServer(){
-            // if( this.draggedFiles.length == 0 ){
-            //     this.$store.dispatch('server/addLog', "No dragged files found, skipping.")
-            //     return
-            // }
-            
-            this.$store.dispatch('server/addLog', "Found " + this.draggedFiles.length + " dragged Files")
-            let servingFiles = []
+        buildServingFiles(files, prefix, table){
+            return (files || []).map( file => {
+                if( prefix )
+                    file = { ...file, patchedFilename: prefix + file.patchedFilename }
 
-            this.draggedFiles.map( file => {
-                file = { ...file, patchedFilename: 'dragged/' + file.patchedFilename }
-                servingFiles.push(this.addFileEndpoint(file))
+                this.prepareFileEndpoint(file)
+                table.add(file)
+                return file
             })
-
-            this.$store.dispatch('server/addLog', "Added " + servingFiles.length + " dragged files to the Server.")
-            this.$store.dispatch('server/setDraggedServingFiles', servingFiles)
-            console.log(servingFiles)
         },
 
-        addFileEndpoint(file){
-            // this.$store.dispatch('server/addLog', "Create endpoint " + file.patchedFilename)
-            this.host.router.get(`/${file.patchedFilename}`, function(request, response){
-                response.status(200).download(file.path, file.name)
-            })
-
-            // add Image callback to file as ${file}/icon0.png
-            this.host.router.get(`/${file.patchedFilename}/icon0.png`, async (request, response) => await this.fileImageCallbackResponse(file, request, response) )
-
+        prepareFileEndpoint(file){
             // Validate a couple states
             let inQueue = this.$store.getters['queue/isInQueue'](file)
             let isInstalled = this.$store.getters['queue/isInstalled'](file)
@@ -299,23 +291,31 @@ export default {
         },
 
         async fileImageCallbackResponse(file, request, response){
-            let image = null
             try {
-                let s = await getPs4PkgInfo(file.path, { generateBase64Icon: true })
-                    .catch( e => {
-                        console.error("Error in PKG Extraction: "+ e + '; File: ' + fileName)
-                        throw e
-                    })            
+                const stats = await fsp.stat(file.path)
+                const cacheKey = `${file.path}|${stats.mtimeMs}|${stats.size}`
+                let image = iconCache.get(cacheKey)
 
-                const image = s.icon0Raw;
-                response.writeHead(200, { 'Content-Type': 'image/png' });
-                response.end(image, 'binary');
+                if( !image ){
+                    const info = await readPkgInfo(file.path, { generateParamSfo: false, generateIcon0: true })
+                    image = info.icon0Raw
+                    if( image )
+                        iconCache.set(cacheKey, image)
+                }
+
+                if( !image ){
+                    response.status(404).json({ error: 'icon0.png not found', time: Date.now() })
+                    return
+                }
+
+                response.writeHead(200, { 'Content-Type': 'image/png' })
+                response.end(image, 'binary')
             }
             catch (e){
                 console.error(e)
                 response.status(404).json({
-                    error: e,
-                    time: (new Date).valueOf()
+                    error: String(e && e.message ? e.message : e),
+                    time: Date.now()
                 })
             }
         },

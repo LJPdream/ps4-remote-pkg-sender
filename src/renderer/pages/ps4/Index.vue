@@ -23,6 +23,7 @@
 
 <script>
 import { ipcRenderer } from 'electron'
+import { pushCapped, DEFAULT_PS4_LOG_LIMIT } from '../../../shared/log-ring.js'
 
 export default {
     name: 'PS4',
@@ -39,7 +40,7 @@ export default {
     methods: {
         registerChannel(){
             ipcRenderer.on('ps4', (event, { time, msg, data, type }) => {
-                this.logs.unshift({ time, msg, data, type })
+                pushCapped(this.logs, { time, msg, data, type }, DEFAULT_PS4_LOG_LIMIT)
             })
         },
 

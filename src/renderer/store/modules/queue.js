@@ -1,4 +1,5 @@
 import { make } from 'vuex-pathify'
+import { pushCapped, DEFAULT_SERVER_LOG_LIMIT } from '../../../shared/log-ring.js'
 
 export const state = {
     queue: [],
@@ -42,7 +43,7 @@ export const mutations = {
     },
 
     addLog(state, log){
-        state.logs.unshift(log)
+        pushCapped(state.logs, log, DEFAULT_SERVER_LOG_LIMIT)
     },
 
     addTask(state, task){

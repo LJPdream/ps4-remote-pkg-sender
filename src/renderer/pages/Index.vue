@@ -163,6 +163,7 @@
 <script>
 import { get, sync } from 'vuex-pathify'
 import JSON5 from 'json5'
+import { pushCapped, DEFAULT_LOG_LIMIT } from '../../shared/log-ring.js'
 
 export default {
     name: 'Index',
@@ -177,7 +178,7 @@ export default {
         showPercentage: true,
         showExtension: false,
         showDebugInRow: false,
-        ints: [],
+        ints: {},
         search: '',
     }},
 
@@ -476,8 +477,6 @@ export default {
         info(file){
             this.$ps4.getTask(file)
                 .then( ({ data }) => {
-                    console.log(file.name + " get task info ", data)
-
                     // let example = {
                     //   "status": "success",
                     //   "bits": 394,
@@ -529,7 +528,9 @@ export default {
                             this.log(file.name + ' finished', data)
                         }
 
-                        file.logs.unshift(data)
+                        // Cap the per-file log and keep the big poll payload out of
+                        // Vue's reactivity system (frozen objects are not observed).
+                        pushCapped(file.logs, Object.freeze(data), DEFAULT_LOG_LIMIT)
                     }
                     else {
                         console.log("Task Info Fail", data)
@@ -564,21 +565,31 @@ export default {
 
         startInterval(file){
             this.clearInterval(file)
-            this.ints[file.patchedFilename] = setInterval( () => {
+            this.ints[this.intervalKey(file)] = setInterval( () => {
                 // console.log(file.name + ' ' + file.percentage)
                 this.info(file)
             }, this.updateInterval)
         },
 
         haveInterval(file){
-            if(this.ints[file.patchedFilename])
-                return this.ints[file.patchedFilename]
+            if(this.ints[this.intervalKey(file)])
+                return this.ints[this.intervalKey(file)]
 
             return false
         },
 
+        intervalKey(file){
+            // patchedFilename is not unique across subdirectories/dragged files
+            return file.path || file.patchedFilename
+        },
+
         clearInterval(file){
-            clearInterval(this.ints[file.patchedFilename])
+            const key = this.intervalKey(file)
+            const id = this.ints[key]
+            if( id ){
+                clearInterval(id)
+                delete this.ints[key]
+            }
         },
 
         setStatus(file, status){
@@ -629,7 +640,8 @@ export default {
                     center: true,
                     })
                     .then(() => {
-                        this.ints.map( i => clearInterval(i) )
+                        Object.values(this.ints).forEach( i => clearInterval(i) )
+                        this.ints = {}
                         this.servingFiles.map( file => file.status = 'serving')
                         this.draggedServingFiles.map( file => file.status = 'serving')
 
