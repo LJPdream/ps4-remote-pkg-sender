@@ -19,11 +19,12 @@ jobs:
   build:
     name: Build macOS arm64 DMG
     # macos-14 已于 2026-11-02 退役，队列直接拒绝（"configuration ... is not supported"）。
-    # macos-latest（macOS 26）的 arm64 池在 run #4/#5 连续两次 15 分钟没分到 runner 被取消
-    # （"The job was not acquired by Runner of type hosted"）；而 run #3 在 macos-15 上
-    # 秒分配 runner 并跑完了打包（当时只败在已修复的 electron-builder 隐式发布）。
-    # 固定用显式编号的 macos-15，避免 macos-latest 漂移和 macOS 26 池的容量问题。
-    runs-on: macos-15
+    # GitHub 托管的 macOS arm64 池自 2026-11 起容量紧张：run #3 在 macos-15、
+    # run #4/#5 在 macos-latest 都排队约 15 分钟没分到 runner 就被取消
+    # （"The job was not acquired by Runner of type hosted"）。
+    # 改用 Intel 池的 macos-15-intel（受支持到 2027-11-29），配合下面的 --arm64
+    # 在 Intel runner 上交叉构建 arm64 产物。
+    runs-on: macos-15-intel
     timeout-minutes: 30
     env:
       # CI 上没有 Developer ID 证书，跳过签名身份查找，产出未签名 dmg
@@ -44,7 +45,8 @@ jobs:
       - name: Build renderer + main and package macOS app
         # package.json 保留了上游的 build.publish（gkiokan/...）。CI 下 electron-builder 会
         # 隐式触发发布、去找 GH_TOKEN 并试图上传到错误的仓库；显式关闭，Release 由下面的 action 负责。
-        run: npm run build:mac -- --publish never
+        # runner 是 Intel（macos-15-intel），显式 --arm64 确保产物仍是 arm64。
+        run: npm run build:mac -- --arm64 --publish never
 
       - name: List build outputs
         run: ls -lh release

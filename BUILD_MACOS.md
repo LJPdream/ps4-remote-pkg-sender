@@ -4,7 +4,9 @@
 
 ## 构建工作流
 
-工作流文件：[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)，在 `macos-15`（Apple Silicon）runner 上运行。GitHub 已于 2026-11-02 退役 `macos-14` 镜像，继续使用会在分配 runner 前就被取消；`macos-latest`（macOS 26）的 arm64 池曾连续两次 15 分钟未分配到 runner 而被取消（`The job was not acquired by Runner of type hosted`），所以固定使用能正常分配 runner 的 `macos-15`，不要改回 `macos-latest`。
+工作流文件：[`.github/workflows/build-macos.yml`](.github/workflows/build-macos.yml)，在 `macos-15-intel`（Intel）runner 上运行，并通过 `electron-builder --arm64` 交叉构建 **arm64** 产物（`package.json` 的 `build.mac` 也固定了 arm64）。
+
+为什么不用 Apple Silicon runner：GitHub 已于 2026-11-02 退役 `macos-14`（队列直接拒绝）；自 2026-11 起 GitHub 托管的 macOS arm64 池（`macos-latest`、`macos-15`、`macos-26`）容量紧张，job 排队约 15 分钟仍拿不到 runner 就被取消，报 `The job was not acquired by Runner of type hosted`（本项目 run #3 在 `macos-15`、run #4/#5 在 `macos-latest` 均如此）。Intel 池的 `macos-15-intel` 仍能正常分配 runner（受支持到 2027-11-29），构建出来的包架构由 `--arm64` 决定，仍是 Apple Silicon 版本。
 
 | 触发方式 | 行为 |
 |---|---|
@@ -60,7 +62,7 @@ npm run build:mac -- --publish never
 ## 常见问题
 
 - **Actions 里 `npm ci` 失败**：确认 `package-lock.json` 与 `package.json` 同步；本地先跑一次 `npm ci`。
-- **Actions 里 job 排队约 15 分钟后被取消，提示 `The job was not acquired by Runner of type hosted`**：GitHub 托管 macOS arm64 runner 容量不足，与代码无关。当前固定 `macos-15`；若再次长时间排队，稍后重跑或换时间重跑，不要改用 `macos-latest`（macOS 26 池同样容量紧张，且版本会漂移）。
+- **Actions 里 job 排队约 15 分钟后被取消，提示 `The job was not acquired by Runner of type hosted`**：GitHub 托管的 macOS arm64 runner 容量不足，与代码无关。工作流已改用 Intel 池的 `macos-15-intel`；如果 Intel 池也排队，稍后重跑或换时间重跑，不要改回 `macos-latest` / `macos-15` / `macos-26` 等 arm64 标签（容量同样紧张，且 `macos-latest` 会漂移）。
 - **构建最后报 `GitHub Personal Access Token is not set` / GH_TOKEN**：`package.json` 保留了上游的 `build.publish` 配置，CI 或本机有 CI 环境变量时 electron-builder 会隐式触发发布。构建命令必须带 `-- --publish never`，发布交给 `softprops/action-gh-release`。
 - **打 tag 后没有 Release**：标签必须以 `v` 开头；检查仓库 Settings → Actions → Workflow permissions 是否允许读写（`contents: write`）。
 - **下载的 dmg 提示已损坏 / 打不开**：先按上面「安装未签名的 dmg」处理；仍失败则对比 Actions 运行页的 artifact 是否完整，必要时重新下载。
