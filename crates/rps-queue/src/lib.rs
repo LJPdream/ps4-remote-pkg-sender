@@ -267,12 +267,8 @@ impl EngineInner {
                     finish_name = item.name.clone();
                 }
                 if !finish_name.is_empty() {
-                    let mut installed_file = st
-                        .queue
-                        .iter()
-                        .find(|x| x.path == path)
-                        .cloned()
-                        .unwrap();
+                    let mut installed_file =
+                        st.queue.iter().find(|x| x.path == path).cloned().unwrap();
                     installed_file.status = "installed".into();
                     if let Some(existing) = st
                         .installed
@@ -322,9 +318,7 @@ fn spawn_poll(inner: Arc<EngineInner>, path: String, task_id: i64) {
                             .lock()
                             .map(|s| s.target)
                             .unwrap_or(TargetApp::Rpi);
-                        if !target.is_ps5()
-                            && inner_clone.scanner_enabled.load(Ordering::SeqCst)
-                        {
+                        if !target.is_ps5() && inner_clone.scanner_enabled.load(Ordering::SeqCst) {
                             let engine = QueueEngine {
                                 inner: inner_clone.clone(),
                             };
@@ -418,7 +412,10 @@ impl QueueEngine {
     }
 
     fn task_id_of(&self, file: &PkgItem) -> Result<i64, DeviceError> {
-        let stored = self.inner.find_file(&file.path).unwrap_or_else(|| file.clone());
+        let stored = self
+            .inner
+            .find_file(&file.path)
+            .unwrap_or_else(|| file.clone());
         stored
             .task
             .parse::<i64>()
@@ -452,7 +449,7 @@ impl QueueEngine {
         self.inner.persist();
     }
 
-    pub async fn start(&self, file: &PkgItem) -> Result<(), DeviceError> {
+    pub async fn start(&self, file: &PkgItem) -> Result<Option<Value>, DeviceError> {
         let inner = &self.inner;
         if self.inner.find_file(&file.path).is_none() {
             self.add(file.clone()).await;
@@ -466,14 +463,21 @@ impl QueueEngine {
 
         match target {
             TargetApp::Etahen => {
-                let url = stored
-                    .url
-                    .clone()
-                    .ok_or_else(|| DeviceError::new(format!("Can't find file URL for {}", stored.name)))?;
-                inner.log(format!("{} install request", stored.name), Value::Null, "log");
+                let url = stored.url.clone().ok_or_else(|| {
+                    DeviceError::new(format!("Can't find file URL for {}", stored.name))
+                })?;
+                inner.log(
+                    format!("{} install request", stored.name),
+                    Value::Null,
+                    "log",
+                );
                 match inner.device.install_ps5(&url).await {
                     Ok(data) => {
-                        inner.log(format!("{} install response", stored.name), data.clone(), "log");
+                        inner.log(
+                            format!("{} install response", stored.name),
+                            data.clone(),
+                            "log",
+                        );
                         if data.get("res").is_some() {
                             inner.update_file(&stored.path, |f| {
                                 f.status = "Sent to PS5".into();
@@ -482,23 +486,35 @@ impl QueueEngine {
                                 if res == 0 {
                                     inner.log(
                                         format!("{} install request successfull", stored.name),
-                                        stored.url.clone().map(Value::String).unwrap_or(Value::Null),
+                                        stored
+                                            .url
+                                            .clone()
+                                            .map(Value::String)
+                                            .unwrap_or(Value::Null),
                                         "log",
                                     );
                                 } else if res == -2135809020 {
                                     inner.log(
                                         format!("{} file at URL not found", stored.name),
-                                        stored.url.clone().map(Value::String).unwrap_or(Value::Null),
+                                        stored
+                                            .url
+                                            .clone()
+                                            .map(Value::String)
+                                            .unwrap_or(Value::Null),
                                         "error",
                                     );
                                 } else {
-                                    inner.log(format!("response code {}", res), data.clone(), "log");
+                                    inner.log(
+                                        format!("response code {}", res),
+                                        data.clone(),
+                                        "log",
+                                    );
                                 }
                             }
                         } else {
                             inner.log("unknown response", data.clone(), "log");
                         }
-                        Ok(())
+                        Ok(Some(data))
                     }
                     Err(e) => {
                         inner.log(
@@ -513,7 +529,7 @@ impl QueueEngine {
             TargetApp::Goldhen => match inner.device.install_goldhen(&stored).await {
                 Ok(data) => {
                     inner.log("GoldHEN Request Done", data, "log");
-                    Ok(())
+                    Ok(None)
                 }
                 Err(e) => {
                     inner.log(
@@ -525,15 +541,13 @@ impl QueueEngine {
                 }
             },
             TargetApp::Rpi | TargetApp::RpiOop => {
-                if !stored.task.is_empty()
-                    && (stored.status == "pause" || stored.status == "stop")
+                if !stored.task.is_empty() && (stored.status == "pause" || stored.status == "stop")
                 {
-                    return self.resume(file).await;
+                    return self.resume(file).await.map(|_| None);
                 }
-                let url = stored
-                    .url
-                    .clone()
-                    .ok_or_else(|| DeviceError::new(format!("Can't find file URL for {}", stored.name)))?;
+                let url = stored.url.clone().ok_or_else(|| {
+                    DeviceError::new(format!("Can't find file URL for {}", stored.name))
+                })?;
                 inner.log(
                     format!("{} prepare start installing", stored.name),
                     serde_json::to_value(&stored).unwrap_or(Value::Null),
@@ -551,9 +565,8 @@ impl QueueEngine {
                             let task_id = data
                                 .get("task_id")
                                 .and_then(|v| {
-                                    v.as_i64().or_else(|| {
-                                        v.as_str().and_then(|s| s.parse::<i64>().ok())
-                                    })
+                                    v.as_i64()
+                                        .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
                                 })
                                 .unwrap_or(0);
                             inner.update_file(&stored.path, |f| {
@@ -575,14 +588,14 @@ impl QueueEngine {
                                 data.clone(),
                                 "log",
                             );
-                            Ok(())
+                            Ok(None)
                         } else {
                             inner.log(
                                 format!("{} error on install", stored.name),
                                 data.clone(),
                                 "error",
                             );
-                            Ok(())
+                            Ok(None)
                         }
                     }
                     Err(e) => {
@@ -610,7 +623,11 @@ impl QueueEngine {
         let data = inner.device.pause_task(task_id).await?;
         inner.abort_poll(&file.path);
         inner.update_file(&file.path, |f| f.status = "pause".into());
-        inner.log(format!("{} pause Task ID {}", file.name, task_id), data, "log");
+        inner.log(
+            format!("{} pause Task ID {}", file.name, task_id),
+            data,
+            "log",
+        );
         Ok(())
     }
 
@@ -620,7 +637,11 @@ impl QueueEngine {
         let data = inner.device.stop_task(task_id).await?;
         inner.abort_poll(&file.path);
         inner.update_file(&file.path, |f| f.status = "stop".into());
-        inner.log(format!("{} stop Task ID {}", file.name, task_id), data, "log");
+        inner.log(
+            format!("{} stop Task ID {}", file.name, task_id),
+            data,
+            "log",
+        );
         Ok(())
     }
 
@@ -628,7 +649,11 @@ impl QueueEngine {
         let task_id = self.task_id_of(file)?;
         let inner = &self.inner;
         let data = inner.device.resume_task(task_id).await?;
-        inner.log(format!("{} resume Task ID {}", file.name, task_id), data.clone(), "log");
+        inner.log(
+            format!("{} resume Task ID {}", file.name, task_id),
+            data.clone(),
+            "log",
+        );
         if data.get("status").and_then(|v| v.as_str()) == Some("success") {
             inner.update_file(&file.path, |f| f.status = "installing".into());
             spawn_poll(inner.clone(), file.path.clone(), task_id);
@@ -744,7 +769,7 @@ impl QueueEngine {
             });
             Ok(())
         } else {
-            self.start(&in_queue[0]).await
+            self.start(&in_queue[0]).await.map(|_| ())
         }
     }
 }

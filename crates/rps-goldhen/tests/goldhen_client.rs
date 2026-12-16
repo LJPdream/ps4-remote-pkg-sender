@@ -5,7 +5,10 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-async fn spawn_server(chunks: Vec<Vec<u8>>, delay_ms: u64) -> (u16, Arc<Mutex<Option<Value>>>, tokio::task::JoinHandle<()>) {
+async fn spawn_server(
+    chunks: Vec<Vec<u8>>,
+    delay_ms: u64,
+) -> (u16, Arc<Mutex<Option<Value>>>, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let recorded = Arc::new(Mutex::new(None));
@@ -13,7 +16,9 @@ async fn spawn_server(chunks: Vec<Vec<u8>>, delay_ms: u64) -> (u16, Arc<Mutex<Op
     let handle = tokio::spawn(async move {
         if let Ok((mut socket, _)) = listener.accept().await {
             let mut buf = vec![0u8; 4096];
-            if let Ok(Ok(n)) = tokio::time::timeout(Duration::from_millis(300), socket.read(&mut buf)).await {
+            if let Ok(Ok(n)) =
+                tokio::time::timeout(Duration::from_millis(300), socket.read(&mut buf)).await
+            {
                 let text = String::from_utf8_lossy(&buf[..n]).to_string();
                 *rec.lock().unwrap() = serde_json::from_str::<Value>(&text).ok();
             }

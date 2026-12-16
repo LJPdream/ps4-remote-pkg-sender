@@ -164,35 +164,24 @@ export default {
               return
           }
 
-          let items = []
-          for( const p of droppedPaths ){
-              try {
-                  items.push(await this.$fs.createItemFromDraggedFile(p))
-              }
-              catch(e){
-                  console.log('Cannot create dragged item for ' + p, e)
-              }
+          let files = []
+          try {
+              files = await api.expandDroppedPaths(droppedPaths)
+          }
+          catch(e){
+              console.log('Cannot expand dropped paths', e)
+              files = []
           }
 
-          if( items.length === 0 ){
+          if( !files || files.length === 0 ){
               this.showDragAndDropOverlay = false
               this.draggedFiles = []
               this.$message({ type: 'info', message: this.$t('layout.noPkgFiles') })
               return
           }
 
-          const pathMap = new Map()
-          for( const obj of (this.serverStore.draggedFiles || []) )
-              pathMap.set(obj.path, obj)
-          for( const obj of items )
-              pathMap.set(obj.path, obj)
-
-          const merged = Array.from(pathMap.values())
-          await this.serverStore.setDraggedFiles(merged)
-
-          this.$root.serverTab = 'dragged'
-          this.showDragAndDropOverlay = false
-          this.draggedFiles = []
+          this.showDragAndDropOverlay = true
+          this.draggedFiles = files
       },
 
       move(params){

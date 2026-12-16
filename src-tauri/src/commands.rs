@@ -1,15 +1,20 @@
 use crate::state::{AppState, ServerStatusDto};
-use rps_config::{save_config, AppConfig};
-use rps_core::{create_item_from_dragged_file as core_create_item_from_dragged_file, create_item_from_url as core_create_item_from_url, get_item_sfo as core_get_item_sfo, scan_pkg_directory, PkgItem, ScanOptions};
-use rps_net::{hb_store_list as fetch_hb_store, latest_release, HbStoreQuery, NetworkInterface, ReleaseInfo};
+use rps_config::AppConfig;
+use rps_core::{
+    create_item_from_dragged_file as core_create_item_from_dragged_file,
+    create_item_from_url as core_create_item_from_url, get_item_sfo as core_get_item_sfo,
+    scan_pkg_directory, PkgItem, ScanOptions,
+};
+use rps_goldhen::{GoldhenClient, GoldhenInstall};
+use rps_net::{
+    hb_store_list as fetch_hb_store, latest_release, HbStoreQuery, NetworkInterface, ReleaseInfo,
+};
 use rps_pkg::{read_pkg_info, ReadPkgOptions};
 use rps_ps4::RpiClient;
 use rps_ps5::Ps5Client;
-use rps_goldhen::{GoldhenClient, GoldhenInstall};
-use rps_queue::{QueueSettings, QueueState};
-use rps_server::{update_file_lists, FileServer, RouteTable};
+use rps_queue::QueueState;
+use rps_server::FileServer;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 fn err_str<E: ToString>(e: E) -> String {
@@ -25,12 +30,7 @@ pub fn config_load(state: State<'_, AppState>) -> AppConfig {
 
 #[tauri::command]
 pub fn config_save(state: State<'_, AppState>, config: AppConfig) -> Result<(), String> {
-    save_config(&state.config_path, &config).map_err(err_str)?;
-    if let Ok(mut c) = state.config.lock() {
-        *c = config;
-    }
-    state.sync_queue_settings();
-    Ok(())
+    state.apply_config(config)
 }
 
 // ------------------------------------------------------- library / items
@@ -54,13 +54,21 @@ pub async fn scan_library(
 }
 
 #[tauri::command]
-pub async fn create_item_from_dragged_file(path: String, read_sfo: bool) -> Result<PkgItem, String> {
+pub async fn create_item_from_dragged_file(
+    path: String,
+    read_sfo: bool,
+) -> Result<PkgItem, String> {
     core_create_item_from_dragged_file(&path, read_sfo).await
 }
 
 #[tauri::command]
 pub fn create_item_from_url(name: String, url: String, cusa: String) -> PkgItem {
     core_create_item_from_url(&name, &url, &cusa)
+}
+
+#[tauri::command]
+pub async fn expand_dropped_paths(paths: Vec<String>) -> Vec<String> {
+    rps_core::expand_dropped_pkg_paths(&paths).await
 }
 
 #[tauri::command]
@@ -215,40 +223,42 @@ pub fn server_status(state: State<'_, AppState>) -> ServerStatusDto {
 }
 
 #[tauri::command]
-pub fn server_update_file_lists(
-    state: State<'_, AppState>,
-    files: Vec<PkgItem>,
-    dragged_files: Vec<PkgItem>,
-) -> Result<Value, String> {
-    let cfg = state.config_snapshot();
-    let queue_state = state.queue.get_state();
-    let in_queue: HashSet<String> = queue_state
-        .queue
-        .iter()
-        .filter(|f| f.status == "in queue")
-        .map(|f| f.path.clone())
-        .collect();
-    let installed: HashSet<String> = queue_state
-        .installed
-        .iter()
-        .map(|f| f.path.clone())
-        .collect();
-    let update = update_file_lists(
-        files,
-        dragged_files,
-        &cfg.server.ip,
-        cfg.server.port,
-        &in_queue,
-        &installed,
-    );
-    if let Ok(mut routes) = state.routes.write() {
-        *routes = update.table;
+pub fn server_set_base_files(state: State<'_, AppState>, files: Vec<PkgItem>) -> Value {
+    if let Ok(mut base) = state.base_files.lock() {
+        *base = files;
     }
-    Ok(json!({
-        "servingFiles": update.serving_files,
-        "draggedServingFiles": update.dragged_serving_files,
-        "routes": update.routes,
-    }))
+    state.refresh_file_lists()
+}
+
+#[tauri::command]
+pub fn server_set_dragged_files(state: State<'_, AppState>, files: Vec<PkgItem>) -> Value {
+    if let Ok(mut dragged) = state.dragged_files.lock() {
+        *dragged = files;
+    }
+    state.refresh_file_lists()
+}
+
+#[tauri::command]
+pub fn server_refresh_lists(state: State<'_, AppState>) -> Value {
+    state.refresh_file_lists()
+}
+
+#[tauri::command]
+pub async fn server_add_dragged_paths(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Value, String> {
+    let read_sfo = state.config_snapshot().server.read_sfo_header;
+    let items = rps_core::create_items_from_dropped_paths(&paths, read_sfo).await;
+    if let Ok(mut dragged) = state.dragged_files.lock() {
+        let mut map: std::collections::HashMap<String, PkgItem> =
+            dragged.drain(..).map(|f| (f.path.clone(), f)).collect();
+        for item in items {
+            map.insert(item.path.clone(), item);
+        }
+        *dragged = map.into_values().collect();
+    }
+    Ok(state.refresh_file_lists())
 }
 
 #[tauri::command]
@@ -291,9 +301,10 @@ pub async fn queue_remove(state: State<'_, AppState>, file: PkgItem) -> Result<(
 }
 
 #[tauri::command]
-pub async fn queue_start(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+pub async fn queue_start(state: State<'_, AppState>, file: PkgItem) -> Result<Value, String> {
     state.sync_queue_settings();
-    state.queue.start(&file).await.map_err(|e| e.message)
+    let out = state.queue.start(&file).await.map_err(|e| e.message)?;
+    Ok(out.unwrap_or(Value::Null))
 }
 
 #[tauri::command]
@@ -321,13 +332,12 @@ pub async fn queue_unregister(state: State<'_, AppState>, file: PkgItem) -> Resu
 }
 
 #[tauri::command]
-pub async fn queue_is_installed(state: State<'_, AppState>, file: PkgItem) -> Result<Value, String> {
+pub async fn queue_is_installed(
+    state: State<'_, AppState>,
+    file: PkgItem,
+) -> Result<Value, String> {
     state.sync_queue_settings();
-    state
-        .queue
-        .is_installed(&file)
-        .await
-        .map_err(|e| e.message)
+    state.queue.is_installed(&file).await.map_err(|e| e.message)
 }
 
 #[tauri::command]
@@ -449,6 +459,7 @@ pub async fn goldhen_install(
 
 // -------------------------------------------------------- external / net
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn hb_store_list(
     state: State<'_, AppState>,
@@ -510,32 +521,70 @@ pub async fn tracking_config() -> Result<Value, String> {
 // ---------------------------------------------------------------- shell
 
 #[tauri::command]
-pub fn select_directory(app: AppHandle) -> Option<String> {
+pub async fn select_directory(app: AppHandle) -> Option<String> {
     use tauri_plugin_dialog::DialogExt;
-    app.dialog()
-        .file()
-        .blocking_pick_folder()
-        .map(|p| p.to_string())
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |path| {
+        let _ = tx.send(path);
+    });
+    rx.await.ok().flatten().map(|p| p.to_string())
 }
 
 #[tauri::command]
 pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    app.opener()
-        .open_url(&url, None::<&str>)
-        .map_err(err_str)
+    app.opener().open_url(&url, None::<&str>).map_err(err_str)
 }
 
 #[tauri::command]
-pub fn open_download_window(app: AppHandle, url: String) -> Result<(), String> {
+pub async fn open_download_window(app: AppHandle, url: String) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("download") {
         let _ = existing.close();
     }
     let parsed = url::Url::parse(&url).map_err(|e| format!("invalid url: {}", e))?;
+    let app_for_dl = app.clone();
     tauri::WebviewWindowBuilder::new(&app, "download", tauri::WebviewUrl::External(parsed))
         .title("Download")
         .inner_size(420.0, 320.0)
         .user_agent("StoreHAX")
+        .on_download(move |_webview, event| {
+            match event {
+                tauri::webview::DownloadEvent::Requested { url, destination } => {
+                    let dir = app_for_dl
+                        .path()
+                        .download_dir()
+                        .unwrap_or_else(|_| std::env::temp_dir());
+                    std::fs::create_dir_all(&dir).ok();
+                    let name = rps_net::filename_from_response(None, url.as_str());
+                    *destination = dir.join(name);
+                    let _ = app_for_dl.emit("download-requested", url.as_str());
+                }
+                tauri::webview::DownloadEvent::Finished { url, path, success } => {
+                    if let Some(win) = app_for_dl.get_webview_window("download") {
+                        let _ = win.close();
+                    }
+                    let _ = app_for_dl.emit(
+                        "download-finished",
+                        json!({
+                            "url": url.as_str(),
+                            "path": path.map(|p| p.to_string_lossy().to_string()),
+                            "success": success,
+                        }),
+                    );
+                    if success {
+                        use tauri_plugin_notification::NotificationExt;
+                        let _ = app_for_dl
+                            .notification()
+                            .builder()
+                            .title("Download finished")
+                            .body(url.as_str())
+                            .show();
+                    }
+                }
+                _ => {}
+            }
+            true
+        })
         .build()
         .map(|_| ())
         .map_err(err_str)
@@ -649,12 +698,9 @@ pub async fn read_icon(path: String) -> Result<Vec<u8>, String> {
     )
     .await
     .map_err(err_str)?;
-    info.icon0_raw.ok_or_else(|| "icon0.png not found".to_string())
+    info.icon0_raw
+        .ok_or_else(|| "icon0.png not found".to_string())
 }
-
-// Keep unused imports referenced for clarity of the public surface.
-#[allow(dead_code)]
-fn _unused(_: QueueSettings, _: RouteTable) {}
 
 #[cfg(test)]
 mod tests {

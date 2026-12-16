@@ -20,10 +20,7 @@ impl RealDevice {
     }
 
     fn snapshot(&self) -> AppConfig {
-        self.config
-            .lock()
-            .map(|c| c.clone())
-            .unwrap_or_default()
+        self.config.lock().map(|c| c.clone()).unwrap_or_default()
     }
 
     fn rpi(&self) -> RpiClient {
@@ -93,10 +90,7 @@ impl DeviceApi for RealDevice {
     }
 
     async fn is_exists(&self, title_id: &str) -> Result<Value, DeviceError> {
-        self.rpi()
-            .is_exists(title_id)
-            .await
-            .map_err(map_ps4_err)
+        self.rpi().is_exists(title_id).await.map_err(map_ps4_err)
     }
 
     async fn install_ps5(&self, url: &str) -> Result<Value, DeviceError> {

@@ -74,7 +74,11 @@ pub struct PkgTable {
     pub icon0: Option<TableEntry>,
 }
 
-async fn read_exact_at(handle: &mut File, position: u64, length: usize) -> Result<Vec<u8>, PkgError> {
+async fn read_exact_at(
+    handle: &mut File,
+    position: u64,
+    length: usize,
+) -> Result<Vec<u8>, PkgError> {
     let mut buf = vec![0u8; length];
     let mut read = 0usize;
     while read < length {
@@ -222,7 +226,8 @@ pub async fn read_pkg_info(path: &Path, options: ReadPkgOptions) -> Result<PkgIn
             if entry.size > MAX_ICON_SIZE {
                 return Err(PkgError::IconTooLarge(entry.size));
             }
-            out.icon0_raw = Some(read_exact_at(&mut handle, entry.offset, entry.size as usize).await?);
+            out.icon0_raw =
+                Some(read_exact_at(&mut handle, entry.offset, entry.size as usize).await?);
         }
     }
     Ok(out)

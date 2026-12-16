@@ -95,10 +95,7 @@ async fn scan_subdir_controls_recursion() {
 async fn without_read_sfo_header_cusa_comes_from_filename() {
     let dir = make_library();
     let items = scan_pkg_directory(&dir.to_string_lossy(), &ScanOptions::default()).await;
-    let item = items
-        .iter()
-        .find(|i| i.name.contains("CUSA22222"))
-        .unwrap();
+    let item = items.iter().find(|i| i.name.contains("CUSA22222")).unwrap();
     assert_eq!(item.cusa, "CUSA22222");
     assert_eq!(item.sfo["readSFOHeader"].as_bool(), Some(false));
 }
@@ -262,6 +259,7 @@ fn extract_cusa_matches_case_insensitively() {
     assert_eq!(extract_cusa("UP0001-cusa12345_00-TEST.pkg"), "CUSA12345");
     assert_eq!(extract_cusa("no id here"), "");
     assert_eq!(extract_cusa("CUSA1234"), "");
+    assert_eq!(extract_cusa("mycusa-old_CUSA12345.pkg"), "CUSA12345");
 }
 
 #[tokio::test]
@@ -287,17 +285,19 @@ async fn map_with_concurrency_respects_limit_and_keeps_order() {
     assert_eq!(peak.load(Ordering::SeqCst), 4);
     assert_eq!(results, items.iter().map(|i| i * 2).collect::<Vec<_>>());
 
-    let empty: Vec<usize> = map_with_concurrency(vec![], 8, |x: usize| async move {
-        Ok::<usize, String>(x)
-    })
-    .await
-    .unwrap();
+    let empty: Vec<usize> =
+        map_with_concurrency(vec![], 8, |x: usize| async move { Ok::<usize, String>(x) })
+            .await
+            .unwrap();
     assert!(empty.is_empty());
-    let two: Vec<usize> = map_with_concurrency(vec![1usize, 2], 8, |x| async move {
-        Ok::<usize, String>(x + 1)
-    })
-    .await
-    .unwrap();
+    let two: Vec<usize> =
+        map_with_concurrency(
+            vec![1usize, 2],
+            8,
+            |x| async move { Ok::<usize, String>(x + 1) },
+        )
+        .await
+        .unwrap();
     assert_eq!(two, vec![2, 3]);
 }
 
@@ -363,4 +363,32 @@ fn byte_lru_cache_evicts_by_entries_and_bytes_and_refreshes_recency() {
     assert_eq!(big.get("y").unwrap().len(), 20);
     big.set("huge", vec![0u8; 100]);
     assert_eq!(big.get("huge"), None);
+}
+
+#[tokio::test]
+async fn dropped_paths_expand_folders_and_filter_non_pkg_files() {
+    let dir = temp_dir("drop");
+    let sub = dir.join("sub");
+    fs::create_dir_all(&sub).unwrap();
+    write_pkg(&dir, "A_CUSA11111.pkg", 1);
+    write_pkg(&sub, "B_CUSA22222.pkg", 2);
+    fs::write(dir.join("notes.txt"), "nope").unwrap();
+
+    let paths = vec![
+        dir.to_string_lossy().into_owned(),
+        dir.join("notes.txt").to_string_lossy().into_owned(),
+        dir.join("CUSA33333-noext").to_string_lossy().into_owned(),
+    ];
+    let items = create_items_from_dropped_paths(&paths, false).await;
+    let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names.len(), 2, "names={:?}", names);
+    assert!(names.contains(&"A_CUSA11111.pkg"));
+    assert!(names.contains(&"B_CUSA22222.pkg"));
+
+    let single = create_items_from_dropped_paths(
+        &[dir.join("notes.txt").to_string_lossy().into_owned()],
+        false,
+    )
+    .await;
+    assert!(single.is_empty());
 }

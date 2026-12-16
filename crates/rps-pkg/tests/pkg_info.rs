@@ -148,7 +148,9 @@ async fn read_pkg_info_does_not_leak_open_descriptors() {
     };
     let before_count = before.count();
     for _ in 0..50 {
-        let _ = read_pkg_info(&file, ReadPkgOptions::default()).await.unwrap();
+        let _ = read_pkg_info(&file, ReadPkgOptions::default())
+            .await
+            .unwrap();
     }
     let after_count = std::fs::read_dir("/dev/fd").unwrap().count();
     assert!(

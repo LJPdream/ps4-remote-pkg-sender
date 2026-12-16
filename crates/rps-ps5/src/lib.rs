@@ -11,7 +11,10 @@ const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 #[derive(Debug, Error)]
 pub enum Ps5Error {
     #[error("PS5 connection failed at {addr}: {source}")]
-    Connect { addr: String, source: std::io::Error },
+    Connect {
+        addr: String,
+        source: std::io::Error,
+    },
     #[error("PS5 connection timed out at {addr}")]
     Timeout { addr: String },
     #[error("PS5 socket error: {0}")]
@@ -45,7 +48,9 @@ impl Ps5Client {
     pub async fn check(&self) -> Result<(), Ps5Error> {
         let addr = self.addr();
         let timeout = Duration::from_millis(self.timeout_ms);
-        match tokio::time::timeout(timeout, TcpStream::connect((self.host.as_str(), self.port))).await {
+        match tokio::time::timeout(timeout, TcpStream::connect((self.host.as_str(), self.port)))
+            .await
+        {
             Ok(Ok(_stream)) => Ok(()),
             Ok(Err(source)) => Err(Ps5Error::Connect { addr, source }),
             Err(_) => Err(Ps5Error::Timeout { addr }),
@@ -62,7 +67,12 @@ pub fn build_install_payload(url: &str) -> Value {
     json!({ "url": url })
 }
 
-async fn send_json(host: &str, port: u16, timeout_ms: u64, payload: &Value) -> Result<Value, Ps5Error> {
+async fn send_json(
+    host: &str,
+    port: u16,
+    timeout_ms: u64,
+    payload: &Value,
+) -> Result<Value, Ps5Error> {
     let addr = format!("{}:{}", host, port);
     let timeout = Duration::from_millis(timeout_ms);
     let deadline = Instant::now() + timeout;
@@ -72,7 +82,10 @@ async fn send_json(host: &str, port: u16, timeout_ms: u64, payload: &Value) -> R
         Err(_) => return Err(Ps5Error::Timeout { addr }),
     };
     let text = serde_json::to_vec(payload).map_err(|e| Ps5Error::Parse(e.to_string()))?;
-    if tokio::time::timeout(timeout, stream.write_all(&text)).await.is_err() {
+    if tokio::time::timeout(timeout, stream.write_all(&text))
+        .await
+        .is_err()
+    {
         return Err(Ps5Error::Timeout { addr });
     }
     let _ = stream.flush().await;

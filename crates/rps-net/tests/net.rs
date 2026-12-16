@@ -4,7 +4,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 use rps_net::*;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
@@ -24,13 +24,19 @@ async fn handler(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_string();
-    state.requests.lock().unwrap().push((format!("{}?{}", path, query), ua));
+    state
+        .requests
+        .lock()
+        .unwrap()
+        .push((format!("{}?{}", path, query), ua));
 
     if path.starts_with("/challenge") {
         return Response::builder()
             .status(StatusCode::FORBIDDEN)
             .header("content-type", "text/html")
-            .body(Body::from("<html><title>Just a moment...</title><body>cf-chl</body></html>"))
+            .body(Body::from(
+                "<html><title>Just a moment...</title><body>cf-chl</body></html>",
+            ))
             .unwrap();
     }
     if path == "/challenge200/pkg/all" {
@@ -84,7 +90,10 @@ async fn handler(
             .status(StatusCode::OK)
             .header("content-type", "application/octet-stream")
             .header("content-length", "100000")
-            .header("content-disposition", "attachment; filename=\"Game One.pkg\"")
+            .header(
+                "content-disposition",
+                "attachment; filename=\"Game One.pkg\"",
+            )
             .body(Body::from(vec![0x5au8; 100_000]))
             .unwrap(),
         _ => (StatusCode::NOT_FOUND, "not found").into_response(),
@@ -112,7 +121,9 @@ async fn hb_store_list_sends_query_and_storehax_ua_and_maps_items() {
         category: "all".into(),
         order_by: "created_at".into(),
     };
-    let ps4_items = hb_store_list(&format!("{}/", base), &query, false).await.unwrap();
+    let ps4_items = hb_store_list(&format!("{}/", base), &query, false)
+        .await
+        .unwrap();
     assert_eq!(ps4_items.len(), 2);
     let first = &ps4_items[0];
     assert_eq!(first.name, "Game One!.pkg");
@@ -120,7 +131,10 @@ async fn hb_store_list_sends_query_and_storehax_ua_and_maps_items() {
     assert_eq!(first.item_type, "game");
     assert_eq!(first.ext, "pkg");
     assert_eq!(first.patched_filename, "GameOne.pkg");
-    assert_eq!(first.url.as_deref(), Some("http://cdn.example.com/files/a.pkg"));
+    assert_eq!(
+        first.url.as_deref(),
+        Some("http://cdn.example.com/files/a.pkg")
+    );
     assert_eq!(first.path, "http://cdn.example.com/files/a.pkg");
     assert_eq!(first.size_in_bytes, 1_500_000);
     assert_eq!(first.size, "1.5 MB");
@@ -130,7 +144,9 @@ async fn hb_store_list_sends_query_and_storehax_ua_and_maps_items() {
     assert_eq!(second.size, "n/a");
     assert!(second.url.is_none());
 
-    let ps5_items = hb_store_list(&format!("{}/", base), &query, true).await.unwrap();
+    let ps5_items = hb_store_list(&format!("{}/", base), &query, true)
+        .await
+        .unwrap();
     assert_eq!(
         ps5_items[0].url.as_deref(),
         Some("http://cdn.example.com/files/a_ps5.pkg")
@@ -165,7 +181,11 @@ async fn hb_store_challenge_and_http_errors_are_structured() {
     let err500 = hb_store_list(&format!("{}/broken/", base), &q, false)
         .await
         .unwrap_err();
-    assert!(matches!(err500, NetError::HttpStatus { status: 500, .. }), "got {:?}", err500);
+    assert!(
+        matches!(err500, NetError::HttpStatus { status: 500, .. }),
+        "got {:?}",
+        err500
+    );
     handle.abort();
 }
 
@@ -192,12 +212,20 @@ async fn latest_release_and_version_compare() {
 #[tokio::test]
 async fn download_file_streams_bytes_reports_progress_and_uses_filename() {
     let (base, _state, handle) = spawn_mock().await;
-    let dir = std::env::temp_dir().join(format!("rps-net-dl-{}-{}", std::process::id(), std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "rps-net-dl-{}-{}",
+        std::process::id(),
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     let mut events: Vec<(u64, Option<u64>)> = Vec::new();
-    let path = download_file(&format!("{}/download/game.pkg", base), &dir, |done, total| {
-        events.push((done, total));
-    })
+    let path = download_file(
+        &format!("{}/download/game.pkg", base),
+        &dir,
+        |done, total| {
+            events.push((done, total));
+        },
+    )
     .await
     .unwrap();
     assert_eq!(path.file_name().unwrap().to_string_lossy(), "Game One.pkg");
@@ -220,7 +248,10 @@ fn filename_derivation_handles_headers_urls_and_traversal() {
         "plain.pkg"
     );
     assert_eq!(
-        filename_from_response(Some("attachment; filename=\"../../evil.pkg\""), "http://x/y.pkg"),
+        filename_from_response(
+            Some("attachment; filename=\"../../evil.pkg\""),
+            "http://x/y.pkg"
+        ),
         "evil.pkg"
     );
     assert_eq!(
@@ -235,6 +266,10 @@ fn list_network_interfaces_returns_ipv4_entries() {
     let ifaces = list_network_interfaces();
     for iface in &ifaces {
         assert!(!iface.title.is_empty());
-        assert!(iface.ip.parse::<std::net::Ipv4Addr>().is_ok(), "ip={}", iface.ip);
+        assert!(
+            iface.ip.parse::<std::net::Ipv4Addr>().is_ok(),
+            "ip={}",
+            iface.ip
+        );
     }
 }

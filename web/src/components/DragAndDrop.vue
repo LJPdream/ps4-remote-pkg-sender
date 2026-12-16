@@ -77,21 +77,9 @@ export default {
 
     methods: {
         async addFiles(){
-            let filesAsItems = this.files.map( file => this.$fs.createItemFromDraggedFile(file) )
-                filesAsItems = await Promise.all(filesAsItems)
+            if( !this.files || !this.files.length ) return
 
-            // patch for unique items and remove duplicates
-            let pathMap = new Map()
-
-            for( const obj of this.draggedFiles)
-                pathMap.set(obj.path, obj)
-
-            for( const obj of filesAsItems )
-                pathMap.set(obj.path, obj)
-
-            let finalArray = Array.from(pathMap.values())
-
-            await this.serverStore.setDraggedFiles(finalArray)
+            await this.serverStore.addDraggedPaths(this.files)
             this.$root.serverTab = 'dragged'
             this.$emit('close')
         },

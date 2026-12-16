@@ -157,6 +157,22 @@ export default {
                 return
             }
 
+            if( this.appStore.getPS4TargetApp == 'goldhen' ){
+                try {
+                    await this.$ps4_goldhen.checkPS4()
+                    this.testingConnection = false
+                    this.$root.log("PS4 is accessible", null)
+                    this.$message({ message: this.$t('ps4Config.ps4Accessible'), type: 'success' })
+                }
+                catch(e){
+                    this.testingConnection = false
+                    console.log(e)
+                    this.$root.log("Check Playstation: PS4 is not accessible", e)
+                    this.$message({ message: this.$t('ps4Config.ps4NotAccessible'), type: 'error' })
+                }
+                return
+            }
+
             this.$ps4.checkPS4()
                 .then( (res) => {
                     this.testingConnection = false

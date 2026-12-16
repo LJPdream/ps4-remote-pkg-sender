@@ -259,6 +259,20 @@ export default {
                 return
             }
 
+            if( this.getPS4TargetApp == 'goldhen' ){
+                try {
+                    await this.$ps4_goldhen.checkPS4()
+                    this.log("PS4 is accessible")
+                    this.$message({ message: this.$t('processing.ps4Accessible'), type: 'success' })
+                }
+                catch(e){
+                    console.log(e)
+                    this.log("Check Playstation: PS4 is not accessible", e)
+                    this.$message({ message: this.$t('processing.ps4NotAccessible'), type: 'error' })
+                }
+                return
+            }
+
             // backwardscompatibility for ps4
             this.$ps4.checkPS4()
                 .then( (res) => {
@@ -305,7 +319,38 @@ export default {
             this.log(file.name + ' start request', file)
 
             try {
-                await this.queueStore.start(file)
+                const data = await this.queueStore.start(file)
+                if( this.isPS5 ){
+                    if( data && typeof data === 'object' && data.res !== undefined ){
+                        const code = parseInt(data.res)
+                        if( code == 0 ){
+                            this.log(file.name + ' install request successfull', data)
+                            this.$message({
+                                dangerouslyUseHTMLString: true,
+                                message: this.$t('processing.installRequestSuccess', { name: file.name }),
+                                type: 'success',
+                            })
+                        }
+                        else if( code == -2135809020 ){
+                            this.log(file.name + ' file at URL not found', data)
+                            this.$message({
+                                dangerouslyUseHTMLString: true,
+                                message: this.$t('processing.errorPkgNotFound', { code: code, name: file.name }),
+                                type: 'error',
+                            })
+                        }
+                        else {
+                            this.$message({
+                                dangerouslyUseHTMLString: true,
+                                message: this.$t('processing.responseCode', { code: data.res, name: file.name }),
+                                type: 'info',
+                            })
+                        }
+                    }
+                    else {
+                        this.$message({ message: this.$t('processing.unknownResponse'), type: 'warning' })
+                    }
+                }
             }
             catch(e){
                 console.log(e)

@@ -235,10 +235,7 @@ pub fn update_file_lists(
     let mut table = RouteTable::new();
     let finish = |file: PkgItem, prefix: &str, table: &mut RouteTable| -> PkgItem {
         let mut updated = table.add_prefixed(file, prefix);
-        let url = format!(
-            "http://{}:{}/files/{}",
-            ip, port, updated.patched_filename
-        );
+        let url = format!("http://{}:{}/files/{}", ip, port, updated.patched_filename);
         updated.url = Some(url.clone());
         updated.image = Some(format!("{}/icon0.png", url));
         updated.status = if installed.contains(&updated.path) {
@@ -267,31 +264,34 @@ pub fn update_file_lists(
     }
 }
 
-pub fn parse_range(header: &str, total: u64) -> Result<(u64, u64), ()> {
-    let spec = header.strip_prefix("bytes=").ok_or(())?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RangeError;
+
+pub fn parse_range(header: &str, total: u64) -> Result<(u64, u64), RangeError> {
+    let spec = header.strip_prefix("bytes=").ok_or(RangeError)?;
     if spec.contains(',') || total == 0 {
-        return Err(());
+        return Err(RangeError);
     }
-    let (start_s, end_s) = spec.split_once('-').ok_or(())?;
+    let (start_s, end_s) = spec.split_once('-').ok_or(RangeError)?;
     if start_s.is_empty() {
-        let suffix: u64 = end_s.parse().map_err(|_| ())?;
+        let suffix: u64 = end_s.parse().map_err(|_| RangeError)?;
         if suffix == 0 {
-            return Err(());
+            return Err(RangeError);
         }
         let start = total.saturating_sub(suffix);
         Ok((start, total - 1))
     } else {
-        let start: u64 = start_s.parse().map_err(|_| ())?;
+        let start: u64 = start_s.parse().map_err(|_| RangeError)?;
         if start >= total {
-            return Err(());
+            return Err(RangeError);
         }
         let end = if end_s.is_empty() {
             total - 1
         } else {
-            end_s.parse::<u64>().map_err(|_| ())?.min(total - 1)
+            end_s.parse::<u64>().map_err(|_| RangeError)?.min(total - 1)
         };
         if end < start {
-            return Err(());
+            return Err(RangeError);
         }
         Ok((start, end))
     }
@@ -457,7 +457,8 @@ async fn serve_download(file: PkgItem, req_headers: &HeaderMap, head_only: bool)
                 content_range = Some(format!("bytes {}-{}/{}", s, e, total));
             }
             Err(_) => {
-                let mut resp = json_error(StatusCode::RANGE_NOT_SATISFIABLE, "range not satisfiable");
+                let mut resp =
+                    json_error(StatusCode::RANGE_NOT_SATISFIABLE, "range not satisfiable");
                 if let Ok(v) = HeaderValue::from_str(&format!("bytes */{}", total)) {
                     resp.headers_mut().insert(header::CONTENT_RANGE, v);
                 }
@@ -466,8 +467,9 @@ async fn serve_download(file: PkgItem, req_headers: &HeaderMap, head_only: bool)
         }
     }
 
-    let safe_name = file.name.replace('"', "").replace('\\', "");
-    let disposition = format!("attachment; filename=\"{}\"", safe_name);
+    let disposition = content_disposition(&file.name);
+    let cd_value = HeaderValue::from_str(&disposition)
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
 
     if start > 0 {
         if let Err(e) = file_handle.seek(SeekFrom::Start(start)).await {
@@ -487,7 +489,7 @@ async fn serve_download(file: PkgItem, req_headers: &HeaderMap, head_only: bool)
         .header(header::CONTENT_TYPE, "application/octet-stream")
         .header(header::CONTENT_LENGTH, length.to_string())
         .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_DISPOSITION, disposition);
+        .header(header::CONTENT_DISPOSITION, cd_value);
     if let Some(cr) = content_range {
         builder = builder.header(header::CONTENT_RANGE, cr);
     }
@@ -496,4 +498,39 @@ async fn serve_download(file: PkgItem, req_headers: &HeaderMap, head_only: bool)
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
     cors_headers(resp.headers_mut());
     resp
+}
+
+fn percent_encode_filename(name: &str) -> String {
+    let mut out = String::new();
+    for b in name.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(*b, b'-' | b'.' | b'_' | b'~') {
+            out.push(*b as char);
+        } else {
+            out.push_str(&format!("%{:02X}", b));
+        }
+    }
+    out
+}
+
+fn content_disposition(name: &str) -> String {
+    let fallback: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii() && !c.is_ascii_control() && c != '"' && c != '\\' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let fallback = if fallback.trim().is_empty() {
+        "download.pkg".to_string()
+    } else {
+        fallback
+    };
+    format!(
+        "attachment; filename=\"{}\"; filename*=UTF-8''{}",
+        fallback,
+        percent_encode_filename(name)
+    )
 }

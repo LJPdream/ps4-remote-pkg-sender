@@ -5,7 +5,7 @@
 </template>
 
 <script>
-import { ElConfigProvider } from 'element-plus'
+import { ElConfigProvider, ElMessage } from 'element-plus'
 import elementEn from 'element-plus/es/locale/lang/en'
 import elementZhCn from 'element-plus/es/locale/lang/zh-cn'
 import links from './links'
@@ -25,6 +25,8 @@ export default {
         app: '3.0.0',
         tauri: '',
         os: '',
+        arch: '',
+        osType: '',
       },
       serverTab: 'server',
       rpsv2: {
@@ -56,6 +58,9 @@ export default {
     },
     '$route'(to, from) {
       this.track({
+        os: this.versions.osType,
+        arch: this.versions.arch,
+        hostname: this.serial,
         title: to.name,
         url: to.fullPath,
         referrer: from ? from.fullPath : '',
@@ -67,6 +72,7 @@ export default {
   async created() {
     this.checkColorStyle()
     const app = this.appStore
+    app.bindEvents()
     await app.load()
     if (!app.serial) {
       const serial =
@@ -104,12 +110,26 @@ export default {
         if (data === 'server') this.move({ name: 'server' })
         else this.move({ name: 'home' })
       })
+      api.onEvent('download-complete', (path) => {
+        ElMessage({ type: 'success', message: `Download finished: ${path}` })
+      })
+      api.onEvent('download-error', (err) => {
+        ElMessage({ type: 'error', message: `Download failed: ${err}` })
+      })
+      api.onEvent('download-finished', (payload) => {
+        if (payload && payload.success)
+          ElMessage({ type: 'success', message: `Download finished: ${payload.path || payload.url}` })
+        else
+          ElMessage({ type: 'error', message: `Download failed: ${payload && payload.url ? payload.url : ''}` })
+      })
     },
 
     async applyPlatform() {
       try {
         const info = await api.platformInfo()
         this.versions.tauri = info?.tauri || info?.version || ''
+        this.versions.arch = info?.arch || ''
+        this.versions.osType = info?.osType || info?.platform || ''
         this.versions.os = `${info?.osType || ''} ${info?.osRelease || ''}`.trim()
       } catch (e) {
         console.log('platform info unavailable', e)
@@ -145,6 +165,11 @@ export default {
 
     openWithAutoclose(url) {
       api.openDownloadWindow(url)
+    },
+
+    downloadDirect(url) {
+      if (!url) return
+      api.downloadDirect(url)
     },
 
     getImage(img) {

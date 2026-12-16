@@ -107,7 +107,10 @@ impl RpiClient {
                 .and_then(|e| e.as_str())
                 .unwrap_or("PS4 API failed")
                 .to_string();
-            return Err(Ps4Error::Api { code: None, message });
+            return Err(Ps4Error::Api {
+                code: None,
+                message,
+            });
         }
         Ok(value)
     }

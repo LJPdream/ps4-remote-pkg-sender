@@ -12,7 +12,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' https://rpsv2.gkiokan.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://rpsv2.gkiokan.net http: https: ws:; media-src 'self' blob:"
     },
     "trayIcon": {
       "id": "main-tray",

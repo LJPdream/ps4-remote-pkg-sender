@@ -4,6 +4,7 @@ import { defaultConfig, defaultPs4, defaultServer, fromRustConfig, toRustConfig 
 import { pushCapped, DEFAULT_SERVER_LOG_LIMIT } from '@/utils/list'
 
 let appSaveTimer = null
+let appEventsBound = false
 let serverEventsBound = false
 let queueEventsBound = false
 
@@ -28,6 +29,13 @@ export const useAppStore = defineStore('app', {
     version: () => '3.0.0',
   },
   actions: {
+    bindEvents() {
+      if (appEventsBound) return
+      appEventsBound = true
+      api.onEvent('config-changed', () => {
+        this.load()
+      })
+    },
     async load() {
       try {
         const dto = await api.configLoad()
@@ -127,6 +135,15 @@ export const useServerStore = defineStore('server', {
         const message = typeof payload === 'string' ? payload : payload?.message || JSON.stringify(payload)
         this.addLog(message)
       })
+      api.onEvent('server-files-changed', (payload) => {
+        this.applyLists(payload)
+      })
+    },
+    applyLists(res) {
+      if (!res) return
+      this.servingFiles = res.servingFiles || []
+      this.draggedServingFiles = res.draggedServingFiles || []
+      this.routes = res.routes || []
     },
     async loadFiles(path) {
       if (!path) return
@@ -140,7 +157,8 @@ export const useServerStore = defineStore('server', {
           shouldPrefix: app.server.prependFullPath,
         })
         this.serverFiles = files
-        await this.updateRoutes()
+        const res = await api.serverSetBaseFiles(files)
+        this.applyLists(res)
       } catch (e) {
         console.error('loadFiles failed', e)
         this.addLog(String(e))
@@ -150,17 +168,30 @@ export const useServerStore = defineStore('server', {
     },
     async updateRoutes() {
       try {
-        const res = await api.serverUpdateFileLists(this.serverFiles, this.draggedFiles)
-        this.servingFiles = res?.servingFiles || []
-        this.draggedServingFiles = res?.draggedServingFiles || []
-        this.routes = res?.routes || []
+        const res = await api.serverRefreshLists()
+        this.applyLists(res)
       } catch (e) {
         console.error('updateRoutes failed', e)
       }
     },
     async setDraggedFiles(files) {
       this.draggedFiles = files || []
-      await this.updateRoutes()
+      try {
+        const res = await api.serverSetDraggedFiles(this.draggedFiles)
+        this.applyLists(res)
+      } catch (e) {
+        console.error('setDraggedFiles failed', e)
+      }
+    },
+    async addDraggedPaths(paths) {
+      try {
+        const res = await api.serverAddDraggedPaths(paths || [])
+        this.applyLists(res)
+        return res?.draggedServingFiles || []
+      } catch (e) {
+        console.error('addDraggedPaths failed', e)
+        return []
+      }
     },
     async startServer(ip, port) {
       try {

@@ -295,11 +295,7 @@ pub async fn latest_release() -> Result<ReleaseInfo, NetError> {
 }
 
 fn sanitize_filename(name: &str) -> String {
-    let base = name
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(name)
-        .trim();
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name).trim();
     let cleaned: String = base.chars().filter(|c| !c.is_control()).collect();
     if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
         "download".into()
@@ -324,8 +320,8 @@ pub fn filename_from_response(content_disposition: Option<&str>, url: &str) -> S
         }
     }
     if let Ok(parsed) = reqwest::Url::parse(url) {
-        if let Some(segments) = parsed.path_segments() {
-            if let Some(last) = segments.last() {
+        if let Some(mut segments) = parsed.path_segments() {
+            if let Some(last) = segments.next_back() {
                 if !last.is_empty() {
                     return sanitize_filename(last);
                 }
@@ -371,7 +367,12 @@ pub async fn download_file<F: FnMut(u64, Option<u64>)>(
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let temp_path = dest_dir.join(format!(".{}.part-{}-{}", filename, std::process::id(), stamp));
+    let temp_path = dest_dir.join(format!(
+        ".{}.part-{}-{}",
+        filename,
+        std::process::id(),
+        stamp
+    ));
     let final_path = dest_dir.join(&filename);
 
     let result: Result<(), NetError> = async {
@@ -388,7 +389,9 @@ pub async fn download_file<F: FnMut(u64, Option<u64>)>(
             downloaded += chunk.len() as u64;
             progress(downloaded, total);
         }
-        file.flush().await.map_err(|e| NetError::Io(e.to_string()))?;
+        file.flush()
+            .await
+            .map_err(|e| NetError::Io(e.to_string()))?;
         drop(file);
         tokio::fs::rename(&temp_path, &final_path)
             .await

@@ -141,7 +141,7 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let ps4_logs = MenuItem::with_id(app, "show-ps4", "PS4 API Logs", true, None::<&str>)?;
     let info = MenuItem::with_id(app, "show-info", "Info", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, Some("CmdOrCtrl+Q"))?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let sep3 = PredefinedMenuItem::separator(app)?;
@@ -153,8 +153,7 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
     let copy = PredefinedMenuItem::copy(app, None)?;
     let paste = PredefinedMenuItem::paste(app, None)?;
     let select_all = PredefinedMenuItem::select_all(app, None)?;
-    let help_changelog =
-        MenuItem::with_id(app, "help-changelog", "Changelog", true, None::<&str>)?;
+    let help_changelog = MenuItem::with_id(app, "help-changelog", "Changelog", true, None::<&str>)?;
     let help_troubleshoot = MenuItem::with_id(
         app,
         "help-troubleshoot",
@@ -162,20 +161,8 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let help_github = MenuItem::with_id(
-        app,
-        "help-github",
-        "GitHub",
-        true,
-        None::<&str>,
-    )?;
-    let help_report = MenuItem::with_id(
-        app,
-        "help-report",
-        "Report an Issue",
-        true,
-        None::<&str>,
-    )?;
+    let help_github = MenuItem::with_id(app, "help-github", "GitHub", true, None::<&str>)?;
+    let help_report = MenuItem::with_id(app, "help-report", "Report an Issue", true, None::<&str>)?;
 
     let app_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
         &open_main,
@@ -188,15 +175,8 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
         &sep3,
         &quit,
     ];
-    let edit_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
-        &undo,
-        &redo,
-        &sep4,
-        &cut,
-        &copy,
-        &paste,
-        &select_all,
-    ];
+    let edit_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+        vec![&undo, &redo, &sep4, &cut, &copy, &paste, &select_all];
     let help_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
         &info,
         &sep5,
@@ -208,7 +188,8 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
     let app_menu = Submenu::with_items(app, "Application", true, &app_items)?;
     let edit_menu = Submenu::with_items(app, "Edit", true, &edit_items)?;
     let help_menu = Submenu::with_items(app, "Help", true, &help_items)?;
-    let items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![&app_menu, &edit_menu, &help_menu];
+    let items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+        vec![&app_menu, &edit_menu, &help_menu];
     let menu = Menu::with_items(app, &items)?;
     app.set_menu(menu)?;
     Ok(())

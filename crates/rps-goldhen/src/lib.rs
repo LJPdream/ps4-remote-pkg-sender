@@ -13,7 +13,10 @@ const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 #[derive(Debug, Error)]
 pub enum GoldhenError {
     #[error("PS4 connection failed at {addr}: {source}")]
-    Connect { addr: String, source: std::io::Error },
+    Connect {
+        addr: String,
+        source: std::io::Error,
+    },
     #[error("PS4 connection timed out at {addr}")]
     Timeout { addr: String },
     #[error("PS4 socket error: {0}")]
@@ -56,7 +59,9 @@ impl GoldhenClient {
     pub async fn check(&self) -> Result<(), GoldhenError> {
         let addr = self.addr();
         let timeout = Duration::from_millis(self.timeout_ms);
-        match tokio::time::timeout(timeout, TcpStream::connect((self.host.as_str(), self.port))).await {
+        match tokio::time::timeout(timeout, TcpStream::connect((self.host.as_str(), self.port)))
+            .await
+        {
             Ok(Ok(_stream)) => Ok(()),
             Ok(Err(source)) => Err(GoldhenError::Connect { addr, source }),
             Err(_) => Err(GoldhenError::Timeout { addr }),
@@ -73,7 +78,12 @@ impl GoldhenClient {
     }
 }
 
-async fn send_json(host: &str, port: u16, timeout_ms: u64, payload: &Value) -> Result<Value, GoldhenError> {
+async fn send_json(
+    host: &str,
+    port: u16,
+    timeout_ms: u64,
+    payload: &Value,
+) -> Result<Value, GoldhenError> {
     let addr = format!("{}:{}", host, port);
     let timeout = Duration::from_millis(timeout_ms);
     let deadline = Instant::now() + timeout;
@@ -83,7 +93,10 @@ async fn send_json(host: &str, port: u16, timeout_ms: u64, payload: &Value) -> R
         Err(_) => return Err(GoldhenError::Timeout { addr }),
     };
     let text = serde_json::to_vec(payload).map_err(|e| GoldhenError::Parse(e.to_string()))?;
-    if tokio::time::timeout(timeout, stream.write_all(&text)).await.is_err() {
+    if tokio::time::timeout(timeout, stream.write_all(&text))
+        .await
+        .is_err()
+    {
         return Err(GoldhenError::Timeout { addr });
     }
     let _ = stream.flush().await;

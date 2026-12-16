@@ -105,11 +105,18 @@ pub fn format_bytes(bytes: u64) -> String {
 
 pub fn extract_cusa(name: &str) -> String {
     let lower = name.to_ascii_lowercase();
-    if let Some(pos) = lower.find("cusa") {
-        let rest = &name[pos + 4..];
-        if rest.len() >= 5 && rest.as_bytes()[..5].iter().all(|b| b.is_ascii_digit()) {
-            return format!("CUSA{}", &rest[..5]);
+    let bytes = lower.as_bytes();
+    let mut idx = 0usize;
+    while idx < lower.len() {
+        let Some(rel) = lower[idx..].find("cusa") else {
+            break;
+        };
+        let pos = idx + rel;
+        let start = pos + 4;
+        if start + 5 <= name.len() && bytes[start..start + 5].iter().all(|b| b.is_ascii_digit()) {
+            return format!("CUSA{}", &name[start..start + 5]);
         }
+        idx = pos + 4;
     }
     String::new()
 }
@@ -215,7 +222,9 @@ pub async fn read_sfo_cached(
     };
     let cache_key = metadata_cache_key(file_path, st);
     {
-        let mut c = sfo_cache().lock().map_err(|_| "sfo cache poisoned".to_string())?;
+        let mut c = sfo_cache()
+            .lock()
+            .map_err(|_| "sfo cache poisoned".to_string())?;
         if let Some(hit) = c.map.get(&cache_key).cloned() {
             c.order.retain(|k| k != &cache_key);
             c.order.push_back(cache_key);
@@ -243,7 +252,9 @@ pub async fn read_sfo_cached(
         }
     }
     {
-        let mut c = sfo_cache().lock().map_err(|_| "sfo cache poisoned".to_string())?;
+        let mut c = sfo_cache()
+            .lock()
+            .map_err(|_| "sfo cache poisoned".to_string())?;
         if c.map.insert(cache_key.clone(), sfo.clone()).is_none() {
             c.order.push_back(cache_key);
         }
@@ -298,7 +309,8 @@ pub async fn create_item(item: &str, folder: &str, options: &ScanOptions) -> Opt
         .unwrap_or_else(|| item.to_string());
     let full_path = join_full_path(folder, item);
     let full_path_str = full_path.to_string_lossy().into_owned();
-    let patched_filename = sanitize_patched_filename(&file_name, &full_path_str, options.should_prefix);
+    let patched_filename =
+        sanitize_patched_filename(&file_name, &full_path_str, options.should_prefix);
 
     let stats = tokio::fs::metadata(&full_path).await.ok()?;
     let size_bytes = stats.len();
@@ -351,14 +363,10 @@ pub async fn scan_pkg_directory(folder: &str, options: &ScanOptions) -> Vec<PkgI
     let pkg_files: Vec<String> = all_files.into_iter().filter(|f| is_pkg(f)).collect();
     let opts = *options;
     let folder_owned = folder.to_string();
-    let result = map_with_concurrency(
-        pkg_files,
-        SFO_CONCURRENCY,
-        move |file| {
-            let folder = folder_owned.clone();
-            async move { Ok::<Option<PkgItem>, String>(create_item(&file, &folder, &opts).await) }
-        },
-    )
+    let result = map_with_concurrency(pkg_files, SFO_CONCURRENCY, move |file| {
+        let folder = folder_owned.clone();
+        async move { Ok::<Option<PkgItem>, String>(create_item(&file, &folder, &opts).await) }
+    })
     .await
     .unwrap_or_default();
     result.into_iter().flatten().collect()
@@ -371,9 +379,7 @@ pub async fn create_item_from_dragged_file(path: &str, read_sfo: bool) -> Result
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string());
     let patched_filename = sanitize_patched_filename(&name, path, false);
-    let stats = tokio::fs::metadata(path)
-        .await
-        .map_err(|e| e.to_string())?;
+    let stats = tokio::fs::metadata(path).await.map_err(|e| e.to_string())?;
     let size_bytes = stats.len();
     let mut cusa = extract_cusa(&name);
     let mut sfo_value = json!({"readSFOHeader": read_sfo});
@@ -548,4 +554,37 @@ pub fn push_capped<T>(list: &mut Vec<T>, item: T, limit: usize) {
     if limit > 0 && list.len() > limit {
         list.truncate(limit);
     }
+}
+
+/// Expand dropped paths to `.pkg` files: directories are scanned recursively
+/// and non-PKG files are ignored (matches the old DefaultLayout drop behavior).
+pub async fn expand_dropped_pkg_paths(paths: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for path in paths {
+        let meta = match tokio::fs::metadata(path).await {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        if meta.is_dir() {
+            for f in get_files(path, true).await {
+                if is_pkg(&f) && seen.insert(f.clone()) {
+                    out.push(f);
+                }
+            }
+        } else if is_pkg(path) && seen.insert(path.clone()) {
+            out.push(path.clone());
+        }
+    }
+    out
+}
+
+pub async fn create_items_from_dropped_paths(paths: &[String], read_sfo: bool) -> Vec<PkgItem> {
+    let mut items = Vec::new();
+    for f in expand_dropped_pkg_paths(paths).await {
+        if let Ok(item) = create_item_from_dragged_file(&f, read_sfo).await {
+            items.push(item);
+        }
+    }
+    items
 }

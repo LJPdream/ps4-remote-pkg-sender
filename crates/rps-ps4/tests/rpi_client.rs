@@ -48,7 +48,8 @@ async fn handler(
             if parsed.get("title_id").and_then(|v| v.as_str()) == Some("SLOW") {
                 tokio::time::sleep(Duration::from_millis(400)).await;
             }
-            axum::Json(json!({"status": "success", "exists": "true", "size": "12345"})).into_response()
+            axum::Json(json!({"status": "success", "exists": "true", "size": "12345"}))
+                .into_response()
         }
         "/api/install" => {
             let url = parsed
@@ -57,15 +58,18 @@ async fn handler(
                 .and_then(|u| u.as_str())
                 .unwrap_or("");
             if url.contains("fail") {
-                return axum::Json(json!({"status": "fail", "error_code": 2157510677u64})).into_response();
+                return axum::Json(json!({"status": "fail", "error_code": 2157510677u64}))
+                    .into_response();
             }
             if url.contains("unknown") {
-                return axum::Json(json!({"status": "fail", "error_code": 2157510681u64})).into_response();
+                return axum::Json(json!({"status": "fail", "error_code": 2157510681u64}))
+                    .into_response();
             }
             if url.contains("servererror") {
                 return (StatusCode::INTERNAL_SERVER_ERROR, "boom").into_response();
             }
-            axum::Json(json!({"status": "success", "task_id": 268435806, "title": "Tin & Kuna"})).into_response()
+            axum::Json(json!({"status": "success", "task_id": 268435806, "title": "Tin & Kuna"}))
+                .into_response()
         }
         "/api/pause_task" | "/api/stop_task" | "/api/resume_task" | "/api/unregister_task" => {
             axum::Json(json!({"status": "success"})).into_response()
@@ -82,9 +86,7 @@ async fn handler(
 
 async fn spawn_mock() -> (String, u16, Arc<MockState>, tokio::task::JoinHandle<()>) {
     let state = Arc::new(MockState::default());
-    let app = Router::new()
-        .fallback(handler)
-        .with_state(state.clone());
+    let app = Router::new().fallback(handler).with_state(state.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let handle = tokio::spawn(async move {
@@ -118,7 +120,10 @@ async fn requests_use_rpi_contract_and_success_payloads() {
     assert_eq!(exists["exists"], "true");
     assert_eq!(exists["size"], "12345");
 
-    let installed = client.install("http://192.168.1.2:8337/files/a.pkg").await.unwrap();
+    let installed = client
+        .install("http://192.168.1.2:8337/files/a.pkg")
+        .await
+        .unwrap();
     assert_eq!(installed["status"], "success");
     assert_eq!(installed["task_id"], 268435806);
 
@@ -128,7 +133,10 @@ async fn requests_use_rpi_contract_and_success_payloads() {
     client.unregister_task(123).await.unwrap();
     let progress = client.get_task_progress(123).await.unwrap();
     assert_eq!(progress["status"], "success");
-    let found = client.find_task("UP0001-CUSA03041_00-REDEMPTION000002", 6).await.unwrap();
+    let found = client
+        .find_task("UP0001-CUSA03041_00-REDEMPTION000002", 6)
+        .await
+        .unwrap();
     assert_eq!(found["task_id"], 42);
 
     let reqs = state.requests.lock().unwrap().clone();
@@ -194,7 +202,10 @@ async fn json5_hex_response_is_parsed() {
 async fn http_error_status_and_connection_refused_and_timeout() {
     let (host, port, _state, handle) = spawn_mock().await;
     let client = RpiClient::new(host.clone(), port, 3000);
-    let err = client.install("http://x/servererror.pkg").await.unwrap_err();
+    let err = client
+        .install("http://x/servererror.pkg")
+        .await
+        .unwrap_err();
     assert!(matches!(err, Ps4Error::HttpStatus { status: 500, .. }));
 
     let refused_port = {

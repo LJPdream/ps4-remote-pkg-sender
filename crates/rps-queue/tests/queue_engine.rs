@@ -76,7 +76,10 @@ impl MockDevice {
     }
 }
 
-fn ok_or_default(q: &mut VecDeque<Result<Value, DeviceError>>, default: Value) -> Result<Value, DeviceError> {
+fn ok_or_default(
+    q: &mut VecDeque<Result<Value, DeviceError>>,
+    default: Value,
+) -> Result<Value, DeviceError> {
     q.pop_front().unwrap_or(Ok(default))
 }
 
@@ -187,7 +190,9 @@ async fn wait_for<F: Fn() -> bool>(f: F) {
 async fn rpi_install_polls_progress_to_finish_and_persists() {
     let path = temp_path();
     let dev = MockDevice::new();
-    dev.push_install_rpi(Ok(json!({"status": "success", "task_id": 1001, "title": "T"})));
+    dev.push_install_rpi(Ok(
+        json!({"status": "success", "task_id": 1001, "title": "T"}),
+    ));
     dev.push_progress(Ok(json!({
         "status": "success", "transferred": 50, "length": 100,
         "rest_sec_total": 5, "preparing_percent": 100, "local_copy_percent": 100
@@ -197,9 +202,17 @@ async fn rpi_install_polls_progress_to_finish_and_persists() {
         "rest_sec_total": 0, "preparing_percent": 100, "local_copy_percent": 100
     })));
 
-    let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Rpi, 10, 5), Some(path.clone()));
+    let engine = QueueEngine::new(
+        dev.clone(),
+        test_settings(TargetApp::Rpi, 10, 5),
+        Some(path.clone()),
+    );
     let mut rx = engine.subscribe();
-    let file = sample("a.pkg", "/games/a.pkg", "http://192.168.1.2:8337/files/a.pkg");
+    let file = sample(
+        "a.pkg",
+        "/games/a.pkg",
+        "http://192.168.1.2:8337/files/a.pkg",
+    );
     engine.add(file.clone()).await;
     engine.start(&file).await.unwrap();
 
@@ -207,7 +220,14 @@ async fn rpi_install_polls_progress_to_finish_and_persists() {
     assert_eq!(st.queue[0].status, "installing");
     assert_eq!(st.queue[0].task, "1001");
 
-    wait_for(|| engine.get_state().queue.iter().all(|f| f.status == "finish")).await;
+    wait_for(|| {
+        engine
+            .get_state()
+            .queue
+            .iter()
+            .all(|f| f.status == "finish")
+    })
+    .await;
     let st = engine.get_state();
     assert_eq!(st.queue[0].percentage, 100);
     assert_eq!(st.queue[0].rest, 0);
@@ -301,9 +321,16 @@ async fn ps5_scanner_next_sends_all_in_queue_with_delay_and_notifies() {
     engine.scanner_next().await.unwrap();
     assert!(t0.elapsed() >= Duration::from_millis(14));
     let calls = dev.calls();
-    let ps5_calls: Vec<&String> = calls.iter().filter(|c| c.starts_with("install_ps5:")).collect();
+    let ps5_calls: Vec<&String> = calls
+        .iter()
+        .filter(|c| c.starts_with("install_ps5:"))
+        .collect();
     assert_eq!(ps5_calls.len(), 3);
-    assert!(engine.get_state().queue.iter().all(|f| f.status == "Sent to PS5"));
+    assert!(engine
+        .get_state()
+        .queue
+        .iter()
+        .all(|f| f.status == "Sent to PS5"));
     let mut notified = false;
     while let Ok(ev) = rx.try_recv() {
         if let QueueEvent::Notification { .. } = ev {
@@ -318,14 +345,22 @@ async fn queue_state_persists_and_stale_installing_resets_to_in_queue() {
     let path = temp_path();
     let dev = MockDevice::new();
     dev.push_install_rpi(Ok(json!({"status": "success", "task_id": 9})));
-    let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Rpi, 5000, 5), Some(path.clone()));
+    let engine = QueueEngine::new(
+        dev.clone(),
+        test_settings(TargetApp::Rpi, 5000, 5),
+        Some(path.clone()),
+    );
     let f = sample("a.pkg", "/games/a.pkg", "http://x/files/a.pkg");
     engine.add(f.clone()).await;
     engine.start(&f).await.unwrap();
     assert_eq!(engine.get_state().queue[0].status, "installing");
     assert!(path.exists());
 
-    let engine2 = QueueEngine::new(dev.clone(), test_settings(TargetApp::Rpi, 5000, 5), Some(path.clone()));
+    let engine2 = QueueEngine::new(
+        dev.clone(),
+        test_settings(TargetApp::Rpi, 5000, 5),
+        Some(path.clone()),
+    );
     let st = engine2.get_state();
     assert_eq!(st.queue.len(), 1);
     assert_eq!(st.queue[0].status, "in queue");
@@ -343,7 +378,11 @@ async fn is_installed_find_reset_installed_and_clear_finished() {
         "rest_sec_total": 0, "preparing_percent": 100, "local_copy_percent": 100
     })));
     let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Rpi, 5, 5), None);
-    let f = sample("UP0001-CUSA10002_00-X.pkg", "/g/x.pkg", "http://x/files/x.pkg");
+    let f = sample(
+        "UP0001-CUSA10002_00-X.pkg",
+        "/g/x.pkg",
+        "http://x/files/x.pkg",
+    );
     engine.add(f.clone()).await;
 
     assert_eq!(engine.is_installed(&f).await.unwrap()["exists"], "true");
@@ -353,7 +392,14 @@ async fn is_installed_find_reset_installed_and_clear_finished() {
     assert!(calls.contains(&"find_task:UP0001-CUSA10002_00-X.pkg".to_string()));
 
     engine.start(&f).await.unwrap();
-    wait_for(|| engine.get_state().queue.iter().all(|x| x.status == "finish")).await;
+    wait_for(|| {
+        engine
+            .get_state()
+            .queue
+            .iter()
+            .all(|x| x.status == "finish")
+    })
+    .await;
     assert_eq!(engine.get_state().installed.len(), 1);
     engine.reset_installed().await;
     let st = engine.get_state();
@@ -367,7 +413,11 @@ async fn is_installed_find_reset_installed_and_clear_finished() {
 async fn goldhen_start_calls_install_goldhen_and_logs() {
     let dev = MockDevice::new();
     dev.push_goldhen(Ok(json!({"res": 0})));
-    let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Goldhen, 5000, 5), None);
+    let engine = QueueEngine::new(
+        dev.clone(),
+        test_settings(TargetApp::Goldhen, 5000, 5),
+        None,
+    );
     let mut rx = engine.subscribe();
     let f = sample("a.pkg", "/games/a.pkg", "http://x/files/a.pkg");
     engine.add(f.clone()).await;
@@ -381,4 +431,19 @@ async fn goldhen_start_calls_install_goldhen_and_logs() {
         }
     }
     assert!(logged);
+}
+
+#[tokio::test]
+async fn ps5_start_returns_raw_response_for_ui_hints() {
+    let dev = MockDevice::new();
+    dev.push_ps5(Ok(json!({"res": -2135809020})));
+    let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Etahen, 5000, 5), None);
+    let f = sample("a.pkg", "/games/a.pkg", "http://x/files/a.pkg");
+    engine.add(f.clone()).await;
+    let out = engine.start(&f).await.unwrap();
+    assert_eq!(
+        out.and_then(|v| v.get("res").and_then(|r| r.as_i64())),
+        Some(-2135809020)
+    );
+    assert_eq!(engine.get_state().queue[0].status, "Sent to PS5");
 }

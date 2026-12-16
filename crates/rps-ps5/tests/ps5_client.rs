@@ -5,7 +5,10 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-async fn spawn_server(chunks: Vec<Vec<u8>>, delay_ms: u64) -> (u16, Arc<Mutex<Option<Value>>>, tokio::task::JoinHandle<()>) {
+async fn spawn_server(
+    chunks: Vec<Vec<u8>>,
+    delay_ms: u64,
+) -> (u16, Arc<Mutex<Option<Value>>>, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let recorded = Arc::new(Mutex::new(None));
@@ -13,7 +16,9 @@ async fn spawn_server(chunks: Vec<Vec<u8>>, delay_ms: u64) -> (u16, Arc<Mutex<Op
     let handle = tokio::spawn(async move {
         if let Ok((mut socket, _)) = listener.accept().await {
             let mut buf = vec![0u8; 4096];
-            if let Ok(Ok(n)) = tokio::time::timeout(Duration::from_millis(300), socket.read(&mut buf)).await {
+            if let Ok(Ok(n)) =
+                tokio::time::timeout(Duration::from_millis(300), socket.read(&mut buf)).await
+            {
                 let text = String::from_utf8_lossy(&buf[..n]).to_string();
                 *rec.lock().unwrap() = serde_json::from_str::<Value>(&text).ok();
             }
@@ -61,24 +66,21 @@ async fn check_fails_when_connection_refused() {
 async fn install_sends_url_json_and_parses_response() {
     let (port, recorded, handle) = spawn_server(vec![br#"{"res":0}"#.to_vec()], 0).await;
     let client = Ps5Client::new("127.0.0.1", port, 2000);
-    let resp = client.install("http://192.168.1.2:8337/files/a.pkg").await.unwrap();
+    let resp = client
+        .install("http://192.168.1.2:8337/files/a.pkg")
+        .await
+        .unwrap();
     assert_eq!(resp["res"], 0);
     let req = recorded.lock().unwrap().clone().expect("request recorded");
     assert_eq!(req, json!({"url": "http://192.168.1.2:8337/files/a.pkg"}));
-    assert_eq!(
-        build_install_payload("x"),
-        json!({"url": "x"})
-    );
+    assert_eq!(build_install_payload("x"), json!({"url": "x"}));
     handle.abort();
 }
 
 #[tokio::test]
 async fn install_handles_fragmented_response() {
-    let (port, _recorded, handle) = spawn_server(
-        vec![br#"{"res":"#.to_vec(), b"0}".to_vec()],
-        20,
-    )
-    .await;
+    let (port, _recorded, handle) =
+        spawn_server(vec![br#"{"res":"#.to_vec(), b"0}".to_vec()], 20).await;
     let client = Ps5Client::new("127.0.0.1", port, 2000);
     let resp = client.install("http://x/a.pkg").await.unwrap();
     assert_eq!(resp["res"], 0);

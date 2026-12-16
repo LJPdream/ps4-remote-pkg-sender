@@ -24,8 +24,11 @@ export const api = {
   serverStop: () => invoke('server_stop'),
   serverRestart: (ip, port) => invoke('server_restart', { ip, port }),
   serverStatus: () => invoke('server_status'),
-  serverUpdateFileLists: (files, draggedFiles) =>
-    invoke('server_update_file_lists', { files, draggedFiles }),
+  serverSetBaseFiles: (files) => invoke('server_set_base_files', { files }),
+  serverSetDraggedFiles: (files) => invoke('server_set_dragged_files', { files }),
+  serverRefreshLists: () => invoke('server_refresh_lists'),
+  serverAddDraggedPaths: (paths) => invoke('server_add_dragged_paths', { paths }),
+  expandDroppedPaths: (paths) => invoke('expand_dropped_paths', { paths }),
   checkHeartbeat: () => invoke('check_heartbeat'),
 
   // queue
