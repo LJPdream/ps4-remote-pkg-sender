@@ -150,6 +150,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rps-config"
+version = "3.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "rps-core"
 version = "3.0.0"
 dependencies = [

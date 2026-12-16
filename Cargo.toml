@@ -4,6 +4,7 @@ members = [
   "crates/rps-pkg",
   "crates/rps-fixtures",
   "crates/rps-core",
+  "crates/rps-config",
 ]
 
 [workspace.package]
