@@ -1,0 +1,47 @@
+import { api } from '@/api'
+import { useAppStore } from '@/store'
+import { basename, extname, formatBytes, isFile, isPKG } from '@/utils/format'
+
+const fs = {
+  async getFilesFromBasePath(folder = '', scanSubdir = false) {
+    if (!folder) return []
+    const app = useAppStore()
+    return api.scanLibrary({
+      basePath: folder,
+      scanSubdir,
+      readSfo: app.getReadSFOHeader,
+      shouldPrefix: app.getPrefixFullPath,
+    })
+  },
+
+  getFileName(p = null) {
+    if (!p) return 'n/a'
+    return basename(p)
+  },
+
+  getFileSize(p = null, d = 2, returnBytes = false) {
+    if (!p) return 'n/a'
+    if (returnBytes) return null
+    return formatBytes(0, d)
+  },
+
+  isFile,
+  isPKG,
+  extname,
+  formatBytes,
+
+  async createItemFromDraggedFile(path) {
+    const app = useAppStore()
+    return api.createItemFromDraggedFile(path, app.getReadSFOHeader)
+  },
+
+  async createItemFromURL(item) {
+    return api.createItemFromUrl(item.name, item.url, item.cusa || '')
+  },
+
+  async getItemSFO(path) {
+    return api.getItemSfo(path)
+  },
+}
+
+export default fs

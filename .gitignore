@@ -7,3 +7,6 @@ bench/.fixtures
 bench/results
 target/
 .ryugi/
+web/node_modules/
+web/dist/
+src-tauri/target/
