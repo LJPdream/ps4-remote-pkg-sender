@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "crates/rps-pkg",
   "crates/rps-fixtures",
+  "crates/rps-core",
 ]
 
 [workspace.package]
