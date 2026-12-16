@@ -9,9 +9,14 @@
 
 This application has been highly inspired by @irefuse and is a full refactored version of the orginal repo.  
 
-Based on Electron, Webpack, Vue, Express, Axios, Element-UI and Node this does not have any extra
-dependencies. With this we can createa a cross platform application that works on mac, linux and Windows
-and provides a nice GUI.  
+**v3.0.0 (Rust rewrite)**: the desktop app is now built with **Tauri 2 + Rust** on the backend and
+**Vue 3 + Vite + Pinia + Element Plus** on the frontend. Rust owns directory scanning, PKG/SFO parsing,
+the built-in HTTP file server (Range resume, icon0, heartbeat), the PS4 RPI / PS5 etaHEN / PS4 GoldHEN
+clients, the processing-center queue engine and config persistence. The HTTP URL contract, config file
+and legacy Electron sources are not kept compatible with v2; the v2.x history stays in git and in the
+changelog below. The GUI layout, themes, translations and feature set are preserved.
+
+The app still works on macOS (Apple Silicon), Windows x64 and Linux x64 and provides the same GUI.
 
 > **macOS**: current builds require macOS 13 (Ventura) or newer and are **Apple Silicon (arm64) only**.
 > Intel Macs and older macOS versions need an earlier release.
@@ -22,10 +27,24 @@ Automated builds run on GitHub Actions: pushes to `master` and `v*` tags build *
 
 ### Performance & tests
 
-    npm test          # node:test unit tests (pkg-info, route table, scan cache, http contract)
-    npm run bench     # benchmark suite; writes bench/results/<label>.json
+    cargo test --workspace          # Rust unit + integration tests (PKG/SFO, scan, HTTP server, devices, queue, net, shell state)
+    npm --prefix web test           # Vitest utility tests
+    npm --prefix web run build      # Vite production build of the frontend
 
-See [bench/RESULTS.md](bench/RESULTS.md) for baseline vs optimized numbers and the Rust rewrite assessment.
+See [bench/RESULTS.md](bench/RESULTS.md) for the historical v2 Node baseline numbers that the Rust
+version was measured against during planning.
+
+### Rust rewrite notes (v3.0.0)
+
+- Workspace crates: `rps-pkg` (PKG/SFO parser), `rps-core` (models/scan/caches), `rps-config`,
+  `rps-ps4` (RPI HTTP client), `rps-ps5` + `rps-goldhen` (TCP JSON clients), `rps-server` (axum file
+  server with Range/CORS/icon cache), `rps-queue` (processing center, polling, Queue Scanner,
+  persistence), `rps-net` (HB Store / GitHub release / direct download / network interfaces), and
+  `src-tauri` (Tauri 2 desktop shell).
+- Frontend lives in `web/` (Vue 3 + Vite + Pinia + Element Plus), keeping the old pages, layout,
+  themes and en / zh-CN translations.
+- Real PS4/PS5 hardware is not available in CI: run the manual smoke checklist in the design spec
+  (`docs/ryugi/specs/2026-12-16-rust-rewrite-design.md`) before releasing.
 
 ![PS4 Package Sender Main Application Windows](https://github.com/Gkiokan/ps4-remote-pkg-sender/blob/master/screenshot.jpg)
 
