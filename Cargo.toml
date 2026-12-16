@@ -10,6 +10,7 @@ members = [
   "crates/rps-goldhen",
   "crates/rps-server",
   "crates/rps-queue",
+  "crates/rps-net",
 ]
 
 [workspace.package]
