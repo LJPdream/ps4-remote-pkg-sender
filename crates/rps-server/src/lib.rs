@@ -233,7 +233,7 @@ pub fn update_file_lists(
     installed: &HashSet<String>,
 ) -> FileListsUpdate {
     let mut table = RouteTable::new();
-    let mut finish = |file: PkgItem, prefix: &str, table: &mut RouteTable| -> PkgItem {
+    let finish = |file: PkgItem, prefix: &str, table: &mut RouteTable| -> PkgItem {
         let mut updated = table.add_prefixed(file, prefix);
         let url = format!(
             "http://{}:{}/files/{}",

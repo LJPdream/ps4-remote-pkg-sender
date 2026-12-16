@@ -1,0 +1,670 @@
+use crate::state::{AppState, ServerStatusDto};
+use rps_config::{save_config, AppConfig};
+use rps_core::{create_item_from_dragged_file as core_create_item_from_dragged_file, create_item_from_url as core_create_item_from_url, get_item_sfo as core_get_item_sfo, scan_pkg_directory, PkgItem, ScanOptions};
+use rps_net::{hb_store_list as fetch_hb_store, latest_release, HbStoreQuery, NetworkInterface, ReleaseInfo};
+use rps_pkg::{read_pkg_info, ReadPkgOptions};
+use rps_ps4::RpiClient;
+use rps_ps5::Ps5Client;
+use rps_goldhen::{GoldhenClient, GoldhenInstall};
+use rps_queue::{QueueSettings, QueueState};
+use rps_server::{update_file_lists, FileServer, RouteTable};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+fn err_str<E: ToString>(e: E) -> String {
+    e.to_string()
+}
+
+// ---------------------------------------------------------------- config
+
+#[tauri::command]
+pub fn config_load(state: State<'_, AppState>) -> AppConfig {
+    state.config_snapshot()
+}
+
+#[tauri::command]
+pub fn config_save(state: State<'_, AppState>, config: AppConfig) -> Result<(), String> {
+    save_config(&state.config_path, &config).map_err(err_str)?;
+    if let Ok(mut c) = state.config.lock() {
+        *c = config;
+    }
+    state.sync_queue_settings();
+    Ok(())
+}
+
+// ------------------------------------------------------- library / items
+
+#[tauri::command]
+pub async fn scan_library(
+    base_path: String,
+    scan_subdir: bool,
+    read_sfo: bool,
+    should_prefix: bool,
+) -> Vec<PkgItem> {
+    scan_pkg_directory(
+        &base_path,
+        &ScanOptions {
+            scan_subdir,
+            read_sfo_header: read_sfo,
+            should_prefix,
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn create_item_from_dragged_file(path: String, read_sfo: bool) -> Result<PkgItem, String> {
+    core_create_item_from_dragged_file(&path, read_sfo).await
+}
+
+#[tauri::command]
+pub fn create_item_from_url(name: String, url: String, cusa: String) -> PkgItem {
+    core_create_item_from_url(&name, &url, &cusa)
+}
+
+#[tauri::command]
+pub async fn get_item_sfo(path: String) -> Value {
+    Value::Object(core_get_item_sfo(&path).await)
+}
+
+#[tauri::command]
+pub fn list_network_interfaces() -> Vec<NetworkInterface> {
+    rps_net::list_network_interfaces()
+}
+
+#[tauri::command]
+pub fn platform_info() -> Value {
+    let os = std::env::consts::OS;
+    let arch = std::env::consts::ARCH;
+    let (os_type, os_release) = platform_uname();
+    json!({
+        "os": os,
+        "arch": arch,
+        "platform": os,
+        "osType": os_type,
+        "osRelease": os_release,
+        "version": env!("CARGO_PKG_VERSION"),
+        "tauri": tauri::VERSION,
+    })
+}
+
+fn platform_uname() -> (String, String) {
+    #[cfg(unix)]
+    {
+        let sys = std::process::Command::new("uname")
+            .arg("-s")
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let rel = std::process::Command::new("uname")
+            .arg("-r")
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        (sys, rel)
+    }
+    #[cfg(not(unix))]
+    {
+        (std::env::consts::OS.to_string(), String::new())
+    }
+}
+
+// ---------------------------------------------------------------- server
+
+async fn stop_server_inner(state: &AppState) -> Result<(), String> {
+    let handle = state.server.lock().ok().and_then(|mut g| g.take());
+    if let Some(handle) = handle {
+        handle.stop().await;
+    }
+    Ok(())
+}
+
+async fn start_server_inner(
+    state: &AppState,
+    ip: String,
+    port: u16,
+) -> Result<ServerStatusDto, String> {
+    stop_server_inner(state).await?;
+    let file_server = FileServer {
+        table: state.routes.clone(),
+        icon_cache: state.icon_cache.clone(),
+    };
+    match file_server.start("0.0.0.0", port).await {
+        Ok(running) => {
+            if let Ok(mut slot) = state.server.lock() {
+                *slot = Some(running);
+            }
+            let dto = ServerStatusDto {
+                status: "running".into(),
+                ip: ip.clone(),
+                port,
+                error: None,
+            };
+            state.set_server_status(dto.clone());
+            let _ = state.app.emit(
+                "server-log",
+                format!("Server is running at {}:{}", ip, port),
+            );
+            Ok(dto)
+        }
+        Err(e) => {
+            let msg = match e {
+                rps_server::ServerError::AddrInUse => format!("Port {} is already in use", port),
+                other => format!("Listening error on {}:{}: {}", ip, port, other),
+            };
+            if let Ok(mut slot) = state.server.lock() {
+                *slot = None;
+            }
+            let dto = ServerStatusDto {
+                status: "error".into(),
+                ip,
+                port,
+                error: Some(msg.clone()),
+            };
+            state.set_server_status(dto);
+            let _ = state.app.emit("server-log", msg.clone());
+            Err(msg)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn server_start(
+    state: State<'_, AppState>,
+    ip: String,
+    port: u16,
+) -> Result<ServerStatusDto, String> {
+    start_server_inner(&state, ip, port).await
+}
+
+#[tauri::command]
+pub async fn server_stop(state: State<'_, AppState>) -> Result<ServerStatusDto, String> {
+    stop_server_inner(&state).await?;
+    let cfg = state.config_snapshot();
+    let dto = ServerStatusDto {
+        status: "stopped".into(),
+        ip: cfg.server.ip,
+        port: cfg.server.port,
+        error: None,
+    };
+    state.set_server_status(dto.clone());
+    let _ = state.app.emit("server-log", "Server closed");
+    Ok(dto)
+}
+
+#[tauri::command]
+pub async fn server_restart(
+    state: State<'_, AppState>,
+    ip: String,
+    port: u16,
+) -> Result<ServerStatusDto, String> {
+    stop_server_inner(&state).await?;
+    start_server_inner(&state, ip, port).await
+}
+
+#[tauri::command]
+pub fn server_status(state: State<'_, AppState>) -> ServerStatusDto {
+    state
+        .server_status
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_else(|_| ServerStatusDto::stopped())
+}
+
+#[tauri::command]
+pub fn server_update_file_lists(
+    state: State<'_, AppState>,
+    files: Vec<PkgItem>,
+    dragged_files: Vec<PkgItem>,
+) -> Result<Value, String> {
+    let cfg = state.config_snapshot();
+    let queue_state = state.queue.get_state();
+    let in_queue: HashSet<String> = queue_state
+        .queue
+        .iter()
+        .filter(|f| f.status == "in queue")
+        .map(|f| f.path.clone())
+        .collect();
+    let installed: HashSet<String> = queue_state
+        .installed
+        .iter()
+        .map(|f| f.path.clone())
+        .collect();
+    let update = update_file_lists(
+        files,
+        dragged_files,
+        &cfg.server.ip,
+        cfg.server.port,
+        &in_queue,
+        &installed,
+    );
+    if let Ok(mut routes) = state.routes.write() {
+        *routes = update.table;
+    }
+    Ok(json!({
+        "servingFiles": update.serving_files,
+        "draggedServingFiles": update.dragged_serving_files,
+        "routes": update.routes,
+    }))
+}
+
+#[tauri::command]
+pub async fn check_heartbeat(state: State<'_, AppState>) -> Result<Value, String> {
+    let cfg = state.config_snapshot();
+    let host = if cfg.server.ip.is_empty() {
+        "127.0.0.1".to_string()
+    } else {
+        cfg.server.ip.clone()
+    };
+    let url = format!("http://{}:{}/hb", host, cfg.server.port);
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_millis(2500))
+        .build()
+        .map_err(err_str)?;
+    let resp = client.get(&url).send().await.map_err(err_str)?;
+    if !resp.status().is_success() {
+        return Err(format!("Heartbeat failed with status {}", resp.status()));
+    }
+    resp.json::<Value>().await.map_err(err_str)
+}
+
+// ----------------------------------------------------------------- queue
+
+#[tauri::command]
+pub fn queue_get_state(state: State<'_, AppState>) -> QueueState {
+    state.queue.get_state()
+}
+
+#[tauri::command]
+pub async fn queue_add(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.queue.add(file).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn queue_remove(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.queue.remove(&file).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn queue_start(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.sync_queue_settings();
+    state.queue.start(&file).await.map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_pause(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.sync_queue_settings();
+    state.queue.pause(&file).await.map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_stop(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.sync_queue_settings();
+    state.queue.stop(&file).await.map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_resume(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.sync_queue_settings();
+    state.queue.resume(&file).await.map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_unregister(state: State<'_, AppState>, file: PkgItem) -> Result<(), String> {
+    state.sync_queue_settings();
+    state.queue.unregister(&file).await.map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_is_installed(state: State<'_, AppState>, file: PkgItem) -> Result<Value, String> {
+    state.sync_queue_settings();
+    state
+        .queue
+        .is_installed(&file)
+        .await
+        .map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_find(state: State<'_, AppState>, file: PkgItem) -> Result<Value, String> {
+    state.sync_queue_settings();
+    state.queue.find(&file).await.map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_fetch_task_info(
+    state: State<'_, AppState>,
+    file: PkgItem,
+) -> Result<Value, String> {
+    state.sync_queue_settings();
+    state
+        .queue
+        .fetch_task_info(&file)
+        .await
+        .map_err(|e| e.message)
+}
+
+#[tauri::command]
+pub async fn queue_reset_all(state: State<'_, AppState>) -> Result<(), String> {
+    state.queue.reset_all().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn queue_reset_installed(state: State<'_, AppState>) -> Result<(), String> {
+    state.queue.reset_installed().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn queue_clear_finished(state: State<'_, AppState>) -> Result<(), String> {
+    state.queue.clear_finished().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn queue_set_scanner(state: State<'_, AppState>, enabled: bool) -> Result<(), String> {
+    state.queue.set_scanner(enabled);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn queue_scanner_next(state: State<'_, AppState>) -> Result<(), String> {
+    state.sync_queue_settings();
+    state.queue.scanner_next().await.map_err(|e| e.message)
+}
+
+// --------------------------------------------------------------- devices
+
+fn ps4_parts(state: &AppState) -> (String, u16, u64) {
+    let cfg = state.config_snapshot();
+    (
+        cfg.ps4.ip,
+        cfg.ps4.port,
+        rps_ps4::effective_timeout_ms(cfg.ps4.timeout),
+    )
+}
+
+#[tauri::command]
+pub async fn ps4_check(state: State<'_, AppState>) -> Result<Value, String> {
+    let (ip, port, timeout) = ps4_parts(&state);
+    RpiClient::new(ip, port, timeout)
+        .check()
+        .await
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn ps4_is_installed(state: State<'_, AppState>, cusa: String) -> Result<Value, String> {
+    let (ip, port, timeout) = ps4_parts(&state);
+    RpiClient::new(ip, port, timeout)
+        .is_exists(&cusa)
+        .await
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn ps5_check(state: State<'_, AppState>) -> Result<(), String> {
+    let (ip, port, timeout) = ps4_parts(&state);
+    Ps5Client::new(ip, port, timeout)
+        .check()
+        .await
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn ps5_install(state: State<'_, AppState>, url: String) -> Result<Value, String> {
+    let (ip, port, timeout) = ps4_parts(&state);
+    Ps5Client::new(ip, port, timeout)
+        .install(&url)
+        .await
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn goldhen_check(state: State<'_, AppState>) -> Result<(), String> {
+    let (ip, port, timeout) = ps4_parts(&state);
+    GoldhenClient::new(ip, port, timeout)
+        .check()
+        .await
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn goldhen_install(
+    state: State<'_, AppState>,
+    item: GoldhenInstall,
+) -> Result<Value, String> {
+    let (ip, port, timeout) = ps4_parts(&state);
+    GoldhenClient::new(ip, port, timeout)
+        .install(&item)
+        .await
+        .map_err(err_str)
+}
+
+// -------------------------------------------------------- external / net
+
+#[tauri::command]
+pub async fn hb_store_list(
+    state: State<'_, AppState>,
+    root: Option<String>,
+    page: Option<u32>,
+    per_page: Option<u32>,
+    search: Option<String>,
+    category: Option<String>,
+    order_by: Option<String>,
+    is_ps5: Option<bool>,
+) -> Result<Vec<PkgItem>, String> {
+    let cfg = state.config_snapshot();
+    let use_root = match root {
+        Some(r) if !r.is_empty() => r,
+        _ => {
+            if cfg.use_hb_mode == "custom" {
+                cfg.use_hb_custom_root.clone()
+            } else {
+                cfg.use_hb_root.clone()
+            }
+        }
+    };
+    let defaults = HbStoreQuery::default();
+    let query = HbStoreQuery {
+        page: page.unwrap_or(defaults.page),
+        per_page: per_page.unwrap_or(defaults.per_page),
+        search: search.unwrap_or(defaults.search),
+        category: category.unwrap_or(defaults.category),
+        order_by: order_by.unwrap_or(defaults.order_by),
+    };
+    fetch_hb_store(&use_root, &query, is_ps5.unwrap_or(false))
+        .await
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn check_latest_release() -> Result<ReleaseInfo, String> {
+    latest_release().await.map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn tracking_config() -> Result<Value, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_millis(5000))
+        .build()
+        .map_err(err_str)?;
+    let resp = client
+        .get("https://rpsv2.gkiokan.net?c")
+        .header("RPSV2", "7146501c4b607ecc0ec0f238e24c2a61")
+        .send()
+        .await
+        .map_err(err_str)?;
+    if !resp.status().is_success() {
+        return Err(format!("tracking config status {}", resp.status()));
+    }
+    resp.json::<Value>().await.map_err(err_str)
+}
+
+// ---------------------------------------------------------------- shell
+
+#[tauri::command]
+pub fn select_directory(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog()
+        .file()
+        .blocking_pick_folder()
+        .map(|p| p.to_string())
+}
+
+#[tauri::command]
+pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(&url, None::<&str>)
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub fn open_download_window(app: AppHandle, url: String) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("download") {
+        let _ = existing.close();
+    }
+    let parsed = url::Url::parse(&url).map_err(|e| format!("invalid url: {}", e))?;
+    tauri::WebviewWindowBuilder::new(&app, "download", tauri::WebviewUrl::External(parsed))
+        .title("Download")
+        .inner_size(420.0, 320.0)
+        .user_agent("StoreHAX")
+        .build()
+        .map(|_| ())
+        .map_err(err_str)
+}
+
+#[tauri::command]
+pub fn download_direct(app: AppHandle, url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn(async move {
+        let dir = app
+            .path()
+            .download_dir()
+            .or_else(|_| app.path().temp_dir())
+            .unwrap_or_else(|_| std::env::temp_dir());
+        match rps_net::download_file(&url, &dir, |_, _| {}).await {
+            Ok(path) => {
+                let _ = app.emit("download-complete", path.to_string_lossy().to_string());
+            }
+            Err(e) => {
+                let _ = app.emit("download-error", e.to_string());
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    use tauri_plugin_notification::NotificationExt;
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(err_str)
+}
+
+fn is_persistent_window(label: &str) -> bool {
+    matches!(label, "main" | "server" | "info" | "ps4")
+}
+
+#[tauri::command]
+pub fn window_control(
+    app: AppHandle,
+    action: String,
+    window: Option<String>,
+) -> Result<(), String> {
+    let label = window.unwrap_or_else(|| "main".to_string());
+    let win = app
+        .get_webview_window(&label)
+        .ok_or_else(|| format!("window not found: {}", label))?;
+    match action.as_str() {
+        "close" => {
+            if is_persistent_window(&label) {
+                let _ = win.hide();
+            } else {
+                let _ = win.close();
+            }
+        }
+        "minimize" => {
+            let _ = win.minimize();
+        }
+        "maximize" => {
+            if win.is_maximized().unwrap_or(false) {
+                let _ = win.unmaximize();
+            } else {
+                let _ = win.maximize();
+            }
+        }
+        "hide" => {
+            let _ = win.hide();
+        }
+        "show" => {
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+        other => return Err(format!("unknown window action: {}", other)),
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn show_window(app: AppHandle, label: String) -> Result<(), String> {
+    let win = app
+        .get_webview_window(&label)
+        .ok_or_else(|| format!("window not found: {}", label))?;
+    win.show().map_err(err_str)?;
+    let _ = win.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn quit_app(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    stop_server_inner(&state).await?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn ps4_log(app: AppHandle, payload: Value) -> Result<(), String> {
+    app.emit("ps4-log", payload).map_err(err_str)
+}
+
+#[tauri::command]
+pub async fn read_icon(path: String) -> Result<Vec<u8>, String> {
+    let info = read_pkg_info(
+        std::path::Path::new(&path),
+        ReadPkgOptions {
+            generate_param_sfo: false,
+            generate_icon0: true,
+        },
+    )
+    .await
+    .map_err(err_str)?;
+    info.icon0_raw.ok_or_else(|| "icon0.png not found".to_string())
+}
+
+// Keep unused imports referenced for clarity of the public surface.
+#[allow(dead_code)]
+fn _unused(_: QueueSettings, _: RouteTable) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn persistent_windows_hide_instead_of_closing() {
+        for label in ["main", "server", "info", "ps4"] {
+            assert!(is_persistent_window(label), "{}", label);
+        }
+        assert!(!is_persistent_window("download"));
+    }
+}

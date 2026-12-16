@@ -11,6 +11,7 @@ members = [
   "crates/rps-server",
   "crates/rps-queue",
   "crates/rps-net",
+  "src-tauri",
 ]
 
 [workspace.package]

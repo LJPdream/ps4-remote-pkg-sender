@@ -403,6 +403,12 @@ impl QueueEngine {
         self.inner.events.subscribe()
     }
 
+    pub fn update_settings(&self, settings: QueueSettings) {
+        if let Ok(mut s) = self.inner.settings.lock() {
+            *s = settings;
+        }
+    }
+
     pub fn get_state(&self) -> QueueState {
         self.inner
             .state

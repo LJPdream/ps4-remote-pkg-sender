@@ -63,7 +63,7 @@ pub fn build_sfo(entries: &[(&str, SfoValue)]) -> Vec<u8> {
     buf[12..16].copy_from_slice(&(data_ptr as u32).to_le_bytes());
     buf[16..20].copy_from_slice(&(entries.len() as u32).to_le_bytes());
 
-    for (idx, (_, entry)) in entries.iter().enumerate() {
+    for (idx, _) in entries.iter().enumerate() {
         let off = header_size + idx * section_size;
         let (label_off, label_bytes) = &label_layout[idx];
         let (data_off, data_bytes, used, dtype) = &data_layout[idx];
