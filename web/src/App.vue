@@ -1,6 +1,6 @@
 <template>
   <el-config-provider :locale="elLocale">
-    <router-view :key="$route.fullPath" />
+    <router-view v-if="ready" :key="$route.fullPath" />
   </el-config-provider>
 </template>
 
@@ -20,6 +20,7 @@ export default {
 
   data() {
     return {
+      ready: false,
       versions: {
         app: '3.0.0',
         tauri: '',
@@ -78,6 +79,7 @@ export default {
     }
     app.started()
     loadMessages(app.config.lang)
+    this.ready = true
     this.$watch(
       () => this.appStore.config.lang,
       (locale) => loadMessages(locale)
