@@ -6,6 +6,8 @@ members = [
   "crates/rps-core",
   "crates/rps-config",
   "crates/rps-ps4",
+  "crates/rps-ps5",
+  "crates/rps-goldhen",
 ]
 
 [workspace.package]
