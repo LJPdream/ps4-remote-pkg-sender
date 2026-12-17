@@ -12,12 +12,14 @@ use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tokio_util::io::ReaderStream;
+
+const STOP_GRACE: Duration = Duration::from_millis(1000);
 
 #[derive(Debug, Clone)]
 pub struct RouteEntry {
@@ -41,7 +43,19 @@ impl RouteTable {
     }
 
     pub fn add_prefixed(&mut self, mut file: PkgItem, prefix: &str) -> PkgItem {
-        let base_id = format!("{}{}", prefix, file.patched_filename);
+        // Items sent back by the frontend may already carry the prefix (for
+        // example `draggedServingFiles` saved via `server_set_dragged_files`).
+        // Strip it first so repeated refreshes stay idempotent instead of
+        // producing `/files/dragged/dragged/...`.
+        let raw_id = if prefix.is_empty() {
+            file.patched_filename.clone()
+        } else {
+            file.patched_filename
+                .strip_prefix(prefix)
+                .unwrap_or(&file.patched_filename)
+                .to_string()
+        };
+        let base_id = format!("{}{}", prefix, raw_id);
         let mut id = base_id.clone();
         let mut n = 2u32;
         while self.map.contains_key(&format!("/files/{}", id)) {
@@ -206,7 +220,14 @@ impl RunningServer {
         if let Some(tx) = self.shutdown.take() {
             let _ = tx.send(());
         }
-        let _ = self.join.await;
+        // axum's graceful shutdown waits for every open connection. A PS4
+        // streaming a multi-GB PKG would keep it alive forever, stalling
+        // server_stop / server_restart / quit_app. Bound the wait and abort.
+        let mut join = self.join;
+        if tokio::time::timeout(STOP_GRACE, &mut join).await.is_err() {
+            join.abort();
+            let _ = join.await;
+        }
     }
 }
 

@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use tokio::io::AsyncWriteExt;
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -110,6 +111,50 @@ fn update_file_lists_fills_urls_statuses_and_routes() {
         .routes
         .contains(&"/files/dragged/d.pkg/icon0.png".to_string()));
     assert!(out.table.resolve("/files/dragged/d.pkg").is_some());
+}
+
+#[test]
+fn update_file_lists_does_not_double_prefix_dragged_files() {
+    let files = vec![make_file("a.pkg", "/games/a.pkg", "a.pkg")];
+    let dragged = vec![make_file("d.pkg", "/tmp/d.pkg", "d.pkg")];
+    let first = update_file_lists(
+        files.clone(),
+        dragged,
+        "192.168.1.10",
+        8337,
+        &HashSet::new(),
+        &HashSet::new(),
+    );
+
+    // The frontend stores draggedServingFiles and sends them back on removal.
+    let second = update_file_lists(
+        files,
+        first.dragged_serving_files,
+        "192.168.1.10",
+        8337,
+        &HashSet::new(),
+        &HashSet::new(),
+    );
+
+    let d = &second.dragged_serving_files[0];
+    assert_eq!(d.patched_filename, "dragged/d.pkg");
+    assert_eq!(
+        d.url.as_deref(),
+        Some("http://192.168.1.10:8337/files/dragged/d.pkg")
+    );
+    assert!(second.table.resolve("/files/dragged/d.pkg").is_some());
+    assert!(second
+        .table
+        .resolve("/files/dragged/dragged/d.pkg")
+        .is_none());
+    assert_eq!(
+        second
+            .routes
+            .iter()
+            .filter(|r| r.as_str() == "/files/dragged/d.pkg")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -307,6 +352,33 @@ async fn http_server_contract_hb_download_range_icon_404_cors() {
     // port is released after stop
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await;
     assert!(listener.is_ok());
+}
+
+#[tokio::test]
+async fn stop_times_out_and_aborts_when_a_connection_is_still_active() {
+    let server = FileServer::new();
+    let running = server.start("127.0.0.1", 0).await.unwrap();
+    let addr = running.local_addr();
+    let port = addr.port();
+
+    // Leave a request incomplete so axum's graceful shutdown cannot finish
+    // and would otherwise wait for this connection indefinitely.
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    stream
+        .write_all(b"GET /hb HTTP/1.1\r\nHost: localhost\r\n")
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+    let stopped = tokio::time::timeout(std::time::Duration::from_secs(3), running.stop()).await;
+    assert!(
+        stopped.is_ok(),
+        "stop() must not hang on active connections"
+    );
+    drop(stream);
+
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await;
+    assert!(listener.is_ok(), "port must be released after forced stop");
 }
 
 #[tokio::test]
