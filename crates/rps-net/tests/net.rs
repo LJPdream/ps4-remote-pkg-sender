@@ -82,7 +82,7 @@ async fn handler(
             "tag_name": "v3.1.0",
             "html_url": "https://github.com/gkiokan/ps4-remote-pkg-sender/releases/tag/v3.1.0",
             "assets": [
-                {"name": "app.dmg", "browser_download_url": "https://dl.example.com/app.dmg"}
+                {"name": "app.dmg", "browser_download_url": "https://dl.example.com/app.dmg", "size": 123456}
             ]
         }))
         .into_response(),
@@ -121,9 +121,11 @@ async fn hb_store_list_sends_query_and_storehax_ua_and_maps_items() {
         category: "all".into(),
         order_by: "created_at".into(),
     };
-    let ps4_items = hb_store_list(&format!("{}/", base), &query, false)
+    let ps4_list = hb_store_list(&format!("{}/", base), &query, false)
         .await
         .unwrap();
+    assert_eq!(ps4_list.total, 2);
+    let ps4_items = ps4_list.items;
     assert_eq!(ps4_items.len(), 2);
     let first = &ps4_items[0];
     assert_eq!(first.name, "Game One!.pkg");
@@ -144,9 +146,10 @@ async fn hb_store_list_sends_query_and_storehax_ua_and_maps_items() {
     assert_eq!(second.size, "n/a");
     assert!(second.url.is_none());
 
-    let ps5_items = hb_store_list(&format!("{}/", base), &query, true)
+    let ps5_list = hb_store_list(&format!("{}/", base), &query, true)
         .await
         .unwrap();
+    let ps5_items = ps5_list.items;
     assert_eq!(
         ps5_items[0].url.as_deref(),
         Some("http://cdn.example.com/files/a_ps5.pkg")
@@ -200,6 +203,7 @@ async fn latest_release_and_version_compare() {
     assert_eq!(release.assets.len(), 1);
     assert_eq!(release.assets[0].name, "app.dmg");
     assert_eq!(release.assets[0].url, "https://dl.example.com/app.dmg");
+    assert_eq!(release.assets[0].size, 123456);
     assert!(release.html_url.contains("releases/tag/v3.1.0"));
 
     assert_eq!(compare_versions("2.10.5", "3.0.0"), -1);
@@ -259,6 +263,33 @@ fn filename_derivation_handles_headers_urls_and_traversal() {
         "foo.pkg"
     );
     assert_eq!(filename_from_response(None, "http://x/"), "download");
+    // Windows-illegal characters, trailing dots/spaces and reserved names.
+    assert_eq!(
+        filename_from_response(
+            Some("attachment; filename=\"a:b?c*.pkg\""),
+            "http://x/y.pkg"
+        ),
+        "a_b_c_.pkg"
+    );
+    assert_eq!(
+        filename_from_response(
+            Some("attachment; filename=\"trailing. \""),
+            "http://x/y.pkg"
+        ),
+        "trailing"
+    );
+    assert_eq!(
+        filename_from_response(Some("attachment; filename=\"CON.pkg\""), "http://x/y.pkg"),
+        "_CON.pkg"
+    );
+    assert_eq!(
+        filename_from_response(Some("attachment; filename=\"lpt1\""), "http://x/y.pkg"),
+        "_lpt1"
+    );
+    assert_eq!(
+        filename_from_response(Some("attachment; filename=\"COM10.pkg\""), "http://x/y.pkg"),
+        "COM10.pkg"
+    );
 }
 
 #[test]

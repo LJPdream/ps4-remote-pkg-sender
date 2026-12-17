@@ -55,6 +55,13 @@ impl Default for HbStoreQuery {
 pub struct ReleaseAsset {
     pub name: String,
     pub url: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HbStoreList {
+    pub items: Vec<PkgItem>,
+    pub total: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,7 +154,7 @@ pub async fn hb_store_list(
     root: &str,
     query: &HbStoreQuery,
     is_ps5: bool,
-) -> Result<Vec<PkgItem>, NetError> {
+) -> Result<HbStoreList, NetError> {
     let client = reqwest::Client::builder()
         .user_agent(STOREHAX_UA)
         .cookie_store(true)
@@ -194,17 +201,27 @@ pub async fn hb_store_list(
         });
     }
     let value: Value = serde_json::from_str(&text).map_err(|e| NetError::Parse(e.to_string()))?;
-    let items = value
-        .get("items")
+    let items_object = value.get("items");
+    let raw_items = items_object
         .and_then(|i| i.get("data"))
         .and_then(|d| d.as_array())
         .or_else(|| value.get("data").and_then(|d| d.as_array()))
         .cloned()
         .unwrap_or_default();
-    Ok(items
+    let parse_total = |v: &Value| {
+        v.as_u64()
+            .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+    };
+    let total = items_object
+        .and_then(|i| i.get("total"))
+        .and_then(parse_total)
+        .or_else(|| value.get("total").and_then(parse_total))
+        .unwrap_or(raw_items.len() as u64);
+    let items = raw_items
         .iter()
         .filter_map(|item| hb_item_to_pkg(item, root, is_ps5))
-        .collect())
+        .collect();
+    Ok(HbStoreList { items, total })
 }
 
 pub fn compare_versions(v1: &str, v2: &str) -> i32 {
@@ -277,6 +294,7 @@ pub async fn fetch_latest_release(url: &str) -> Result<ReleaseInfo, NetError> {
                     Some(ReleaseAsset {
                         name: a.get("name")?.as_str()?.to_string(),
                         url: a.get("browser_download_url")?.as_str()?.to_string(),
+                        size: a.get("size").and_then(|v| v.as_u64()).unwrap_or(0),
                     })
                 })
                 .collect()
@@ -296,11 +314,38 @@ pub async fn latest_release() -> Result<ReleaseInfo, NetError> {
 
 fn sanitize_filename(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name).trim();
-    let cleaned: String = base.chars().filter(|c| !c.is_control()).collect();
+    // Windows rejects these characters plus trailing dots/spaces, and treats
+    // reserved device names (CON, NUL, COM1, ...) as non-creatable files.
+    let mut cleaned: String = base
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    while cleaned.ends_with('.') || cleaned.ends_with(' ') {
+        cleaned.pop();
+    }
+    let cleaned = cleaned.trim();
     if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
-        "download".into()
+        return "download".into();
+    }
+    let stem = cleaned
+        .split('.')
+        .next()
+        .unwrap_or(cleaned)
+        .to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && (b'1'..=b'9').contains(&stem.as_bytes()[3]));
+    if reserved {
+        format!("_{}", cleaned)
     } else {
-        cleaned
+        cleaned.to_string()
     }
 }
 
