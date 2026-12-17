@@ -48,7 +48,7 @@ cargo install tauri-cli --version "^2" --locked
 cargo tauri build
 ```
 
-Linux 需要先安装系统依赖：`libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev libayatana-appindicator3-dev`（Ubuntu 22.04+）。Windows 需要 WebView2 Runtime（Windows 10/11 自带）。
+Linux 需要先安装系统依赖：`libwebkit2gtk-4.1-dev librsvg2-dev patchelf libgtk-3-dev libayatana-appindicator3-dev`（Ubuntu 22.04+；不要同时安装 `libappindicator3-dev`，它会与 `libayatana-appindicator3-dev` 冲突）。Windows 需要 WebView2 Runtime（Windows 10/11 自带）。
 
 ## 产物说明（Windows 便携版）
 
