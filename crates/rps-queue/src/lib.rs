@@ -131,6 +131,13 @@ struct EngineInner {
     poll_generation: AtomicU64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PollOutcome {
+    Working,
+    Finished,
+    Failed,
+}
+
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -195,11 +202,11 @@ impl EngineInner {
         self.persist();
     }
 
-    fn apply_progress(&self, path: &str, data: &Value) -> bool {
+    fn apply_progress(&self, path: &str, data: &Value) -> PollOutcome {
         let failed = data.get("status").and_then(|s| s.as_str()) != Some("success");
         if failed {
             self.log("Task Info Fail", data.clone(), "log");
-            return true;
+            return PollOutcome::Failed;
         }
         let num = |key: &str| -> f64 {
             data.get(key)
@@ -221,7 +228,7 @@ impl EngineInner {
                 data.clone(),
                 "log",
             );
-            return false;
+            return PollOutcome::Working;
         }
         if length == 0.0 && transferred == 0.0 {
             self.log(
@@ -229,7 +236,7 @@ impl EngineInner {
                 data.clone(),
                 "log",
             );
-            return false;
+            return PollOutcome::Working;
         }
         let percent = if length > 0.0 {
             ((transferred * 100.0 / length).round() as u32).min(100)
@@ -249,13 +256,13 @@ impl EngineInner {
                 }
             }
             self.emit_changed();
-            false
+            PollOutcome::Working
         } else {
             let finished_name;
             {
                 let mut st = match self.state.lock() {
                     Ok(st) => st,
-                    Err(_) => return true,
+                    Err(_) => return PollOutcome::Failed,
                 };
                 let mut finish_name = String::new();
                 if let Some(item) = st.queue.iter_mut().find(|x| x.path == path) {
@@ -291,7 +298,23 @@ impl EngineInner {
             }
             self.emit_changed();
             self.persist();
-            true
+            PollOutcome::Finished
+        }
+    }
+
+    fn mark_task_error(&self, path: &str) {
+        let mut changed = false;
+        if let Ok(mut st) = self.state.lock() {
+            if let Some(item) = st.queue.iter_mut().find(|x| x.path == path) {
+                if item.status == "installing" {
+                    item.status = "error".into();
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.emit_changed();
+            self.persist();
         }
     }
 }
@@ -310,9 +333,9 @@ fn spawn_poll(inner: Arc<EngineInner>, path: String, task_id: i64) {
         loop {
             tokio::time::sleep(Duration::from_millis(update_ms)).await;
             match inner_clone.device.get_task_progress(task_id).await {
-                Ok(data) => {
-                    let finished = inner_clone.apply_progress(&path_clone, &data);
-                    if finished {
+                Ok(data) => match inner_clone.apply_progress(&path_clone, &data) {
+                    PollOutcome::Working => {}
+                    PollOutcome::Finished => {
                         let target = inner_clone
                             .settings
                             .lock()
@@ -328,13 +351,18 @@ fn spawn_poll(inner: Arc<EngineInner>, path: String, task_id: i64) {
                         }
                         break;
                     }
-                }
+                    PollOutcome::Failed => {
+                        inner_clone.mark_task_error(&path_clone);
+                        break;
+                    }
+                },
                 Err(e) => {
                     inner_clone.log(
                         format!("Task progress failed: {}", e.message),
                         json!({"error_code": e.code}),
                         "log",
                     );
+                    inner_clone.mark_task_error(&path_clone);
                     break;
                 }
             }

@@ -447,3 +447,49 @@ async fn ps5_start_returns_raw_response_for_ui_hints() {
     );
     assert_eq!(engine.get_state().queue[0].status, "Sent to PS5");
 }
+
+#[tokio::test]
+async fn progress_failure_marks_error_and_does_not_advance_scanner() {
+    let dev = MockDevice::new();
+    dev.push_install_rpi(Ok(json!({"status": "success", "task_id": 77})));
+    dev.push_progress(Ok(json!({"status": "fail", "error": 1})));
+    let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Rpi, 5, 5), None);
+    engine.set_scanner(true);
+    let a = sample("a.pkg", "/games/a.pkg", "http://x/files/a.pkg");
+    let b = sample("b.pkg", "/games/b.pkg", "http://x/files/b.pkg");
+    engine.add(a.clone()).await;
+    engine.add(b.clone()).await;
+    engine.start(&a).await.unwrap();
+
+    wait_for(|| engine.get_state().queue[0].status == "error").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let st = engine.get_state();
+    assert_eq!(st.queue[0].status, "error");
+    assert_eq!(st.queue[0].task, "77");
+    assert_eq!(st.queue[1].status, "in queue");
+    let calls = dev.calls();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|c| c.starts_with("install_rpi:"))
+            .count(),
+        1,
+        "scanner must not advance after a failed task: {:?}",
+        calls
+    );
+}
+
+#[tokio::test]
+async fn progress_transport_error_marks_error() {
+    let dev = MockDevice::new();
+    dev.push_install_rpi(Ok(json!({"status": "success", "task_id": 88})));
+    dev.push_progress(Err(DeviceError::new("connection refused")));
+    let engine = QueueEngine::new(dev.clone(), test_settings(TargetApp::Rpi, 5, 5), None);
+    let a = sample("a.pkg", "/games/a.pkg", "http://x/files/a.pkg");
+    engine.add(a.clone()).await;
+    engine.start(&a).await.unwrap();
+
+    wait_for(|| engine.get_state().queue[0].status == "error").await;
+    assert_eq!(engine.get_state().queue[0].status, "error");
+    assert_eq!(engine.get_state().queue[0].task, "88");
+}
