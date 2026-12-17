@@ -24,7 +24,6 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 url = "2"
 async-trait = "0.1"
 rps-core = { path = "../crates/rps-core" }
-rps-pkg = { path = "../crates/rps-pkg" }
 rps-config = { path = "../crates/rps-config" }
 rps-queue = { path = "../crates/rps-queue" }
 rps-server = { path = "../crates/rps-server" }

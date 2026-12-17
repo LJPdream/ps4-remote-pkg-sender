@@ -3111,7 +3111,6 @@ dependencies = [
  "rps-core",
  "rps-goldhen",
  "rps-net",
- "rps-pkg",
  "rps-ps4",
  "rps-ps5",
  "rps-queue",

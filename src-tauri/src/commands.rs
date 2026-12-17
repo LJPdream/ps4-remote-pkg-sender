@@ -7,9 +7,9 @@ use rps_core::{
 };
 use rps_goldhen::{GoldhenClient, GoldhenInstall};
 use rps_net::{
-    hb_store_list as fetch_hb_store, latest_release, HbStoreQuery, NetworkInterface, ReleaseInfo,
+    hb_store_list as fetch_hb_store, latest_release, HbStoreList, HbStoreQuery, NetworkInterface,
+    ReleaseInfo,
 };
-use rps_pkg::{read_pkg_info, ReadPkgOptions};
 use rps_ps4::RpiClient;
 use rps_ps5::Ps5Client;
 use rps_queue::QueueState;
@@ -82,6 +82,14 @@ pub fn list_network_interfaces() -> Vec<NetworkInterface> {
 }
 
 #[tauri::command]
+pub async fn get_file_size(path: String) -> Result<u64, String> {
+    tokio::fs::metadata(&path)
+        .await
+        .map(|m| m.len())
+        .map_err(err_str)
+}
+
+#[tauri::command]
 pub fn platform_info() -> Value {
     let os = std::env::consts::OS;
     let arch = std::env::consts::ARCH;
@@ -135,6 +143,13 @@ async fn start_server_inner(
     ip: String,
     port: u16,
 ) -> Result<ServerStatusDto, String> {
+    let ip = ip.trim().to_string();
+    if ip.is_empty() {
+        return Err("Server IP must not be empty".into());
+    }
+    if port == 0 {
+        return Err("Server port must be between 1 and 65535".into());
+    }
     stop_server_inner(state).await?;
     let file_server = FileServer {
         table: state.routes.clone(),
@@ -209,7 +224,8 @@ pub async fn server_restart(
     ip: String,
     port: u16,
 ) -> Result<ServerStatusDto, String> {
-    stop_server_inner(&state).await?;
+    // start_server_inner validates first and stops any running server itself,
+    // so an invalid request leaves an existing server untouched.
     start_server_inner(&state, ip, port).await
 }
 
@@ -251,14 +267,19 @@ pub async fn server_add_dragged_paths(
     let read_sfo = state.config_snapshot().server.read_sfo_header;
     let items = rps_core::create_items_from_dropped_paths(&paths, read_sfo).await;
     if let Ok(mut dragged) = state.dragged_files.lock() {
-        let mut map: std::collections::HashMap<String, PkgItem> =
-            dragged.drain(..).map(|f| (f.path.clone(), f)).collect();
-        for item in items {
-            map.insert(item.path.clone(), item);
-        }
-        *dragged = map.into_values().collect();
+        merge_dragged_files(&mut dragged, items);
     }
     Ok(state.refresh_file_lists())
+}
+
+fn merge_dragged_files(dragged: &mut Vec<PkgItem>, items: Vec<PkgItem>) {
+    for item in items {
+        if let Some(existing) = dragged.iter_mut().find(|f| f.path == item.path) {
+            *existing = item;
+        } else {
+            dragged.push(item);
+        }
+    }
 }
 
 #[tauri::command]
@@ -470,7 +491,7 @@ pub async fn hb_store_list(
     category: Option<String>,
     order_by: Option<String>,
     is_ps5: Option<bool>,
-) -> Result<Vec<PkgItem>, String> {
+) -> Result<HbStoreList, String> {
     let cfg = state.config_snapshot();
     let use_root = match root {
         Some(r) if !r.is_empty() => r,
@@ -533,7 +554,16 @@ pub async fn select_directory(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
+    validate_http_url(&url)?;
     app.opener().open_url(&url, None::<&str>).map_err(err_str)
+}
+
+fn validate_http_url(url: &str) -> Result<url::Url, String> {
+    let parsed = url::Url::parse(url).map_err(|e| format!("invalid url: {}", e))?;
+    match parsed.scheme() {
+        "http" | "https" => Ok(parsed),
+        other => Err(format!("unsupported url scheme: {}", other)),
+    }
 }
 
 #[tauri::command]
@@ -541,7 +571,7 @@ pub async fn open_download_window(app: AppHandle, url: String) -> Result<(), Str
     if let Some(existing) = app.get_webview_window("download") {
         let _ = existing.close();
     }
-    let parsed = url::Url::parse(&url).map_err(|e| format!("invalid url: {}", e))?;
+    let parsed = validate_http_url(&url)?;
     let app_for_dl = app.clone();
     tauri::WebviewWindowBuilder::new(&app, "download", tauri::WebviewUrl::External(parsed))
         .title("Download")
@@ -557,7 +587,6 @@ pub async fn open_download_window(app: AppHandle, url: String) -> Result<(), Str
                     std::fs::create_dir_all(&dir).ok();
                     let name = rps_net::filename_from_response(None, url.as_str());
                     *destination = dir.join(name);
-                    let _ = app_for_dl.emit("download-requested", url.as_str());
                 }
                 tauri::webview::DownloadEvent::Finished { url, path, success } => {
                     if let Some(win) = app_for_dl.get_webview_window("download") {
@@ -592,6 +621,7 @@ pub async fn open_download_window(app: AppHandle, url: String) -> Result<(), Str
 
 #[tauri::command]
 pub fn download_direct(app: AppHandle, url: String) -> Result<(), String> {
+    validate_http_url(&url)?;
     tauri::async_runtime::spawn(async move {
         let dir = app
             .path()
@@ -687,21 +717,6 @@ pub fn ps4_log(app: AppHandle, payload: Value) -> Result<(), String> {
     app.emit("ps4-log", payload).map_err(err_str)
 }
 
-#[tauri::command]
-pub async fn read_icon(path: String) -> Result<Vec<u8>, String> {
-    let info = read_pkg_info(
-        std::path::Path::new(&path),
-        ReadPkgOptions {
-            generate_param_sfo: false,
-            generate_icon0: true,
-        },
-    )
-    .await
-    .map_err(err_str)?;
-    info.icon0_raw
-        .ok_or_else(|| "icon0.png not found".to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -712,5 +727,49 @@ mod tests {
             assert!(is_persistent_window(label), "{}", label);
         }
         assert!(!is_persistent_window("download"));
+    }
+
+    #[test]
+    fn merge_dragged_files_preserves_order_and_updates_existing() {
+        let mut dragged = vec![
+            PkgItem {
+                name: "a".into(),
+                path: "/a.pkg".into(),
+                ..Default::default()
+            },
+            PkgItem {
+                name: "b".into(),
+                path: "/b.pkg".into(),
+                ..Default::default()
+            },
+        ];
+        merge_dragged_files(
+            &mut dragged,
+            vec![
+                PkgItem {
+                    name: "b2".into(),
+                    path: "/b.pkg".into(),
+                    ..Default::default()
+                },
+                PkgItem {
+                    name: "c".into(),
+                    path: "/c.pkg".into(),
+                    ..Default::default()
+                },
+            ],
+        );
+        let paths: Vec<&str> = dragged.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, vec!["/a.pkg", "/b.pkg", "/c.pkg"]);
+        assert_eq!(dragged[1].name, "b2");
+        assert_eq!(dragged[2].name, "c");
+    }
+
+    #[test]
+    fn validate_http_url_rejects_non_http_schemes() {
+        assert!(validate_http_url("https://example.com/a").is_ok());
+        assert!(validate_http_url("http://192.168.1.2:8337/hb").is_ok());
+        assert!(validate_http_url("file:///etc/passwd").is_err());
+        assert!(validate_http_url("javascript:alert(1)").is_err());
+        assert!(validate_http_url("not a url").is_err());
     }
 }

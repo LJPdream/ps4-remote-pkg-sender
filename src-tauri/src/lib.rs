@@ -71,6 +71,7 @@ pub fn run() {
             commands::expand_dropped_paths,
             commands::get_item_sfo,
             commands::list_network_interfaces,
+            commands::get_file_size,
             commands::platform_info,
             commands::server_start,
             commands::server_stop,
@@ -115,7 +116,6 @@ pub fn run() {
             commands::show_window,
             commands::quit_app,
             commands::ps4_log,
-            commands::read_icon,
         ])
         .setup(|app| {
             create_windows(app)?;

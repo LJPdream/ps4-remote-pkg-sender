@@ -142,6 +142,16 @@ pub fn queue_settings_from_config(cfg: &AppConfig) -> QueueSettings {
     }
 }
 
+/// The serving lists/routes only depend on queue/installed membership, not on
+/// per-poll progress fields (percentage/rest/logs).
+fn queue_lists_signature(snapshot: &QueueState) -> (Vec<String>, Vec<String>) {
+    let mut queued: Vec<String> = snapshot.queue.iter().map(|f| f.path.clone()).collect();
+    let mut installed: Vec<String> = snapshot.installed.iter().map(|f| f.path.clone()).collect();
+    queued.sort();
+    installed.sort();
+    (queued, installed)
+}
+
 pub fn setup_state(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let config_dir = app.path().app_config_dir()?;
     let data_dir = app.path().app_data_dir()?;
@@ -178,12 +188,18 @@ pub fn setup_state(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let config_for_events = config.clone();
     let mut rx = queue.subscribe();
     tauri::async_runtime::spawn(async move {
+        let mut last_lists_signature: Option<(Vec<String>, Vec<String>)> = None;
         loop {
             match rx.recv().await {
                 Ok(QueueEvent::Changed(snapshot)) => {
+                    let signature = queue_lists_signature(&snapshot);
+                    let lists_changed = last_lists_signature.as_ref() != Some(&signature);
                     let _ = app_for_events.emit("queue-changed", &snapshot);
-                    if let Some(state) = app_for_events.try_state::<AppState>() {
-                        let _ = state.refresh_file_lists();
+                    if lists_changed {
+                        last_lists_signature = Some(signature);
+                        if let Some(state) = app_for_events.try_state::<AppState>() {
+                            let _ = state.refresh_file_lists();
+                        }
                     }
                 }
                 Ok(QueueEvent::Ps4Log {
@@ -286,5 +302,33 @@ mod tests {
         assert_eq!(queue_settings_from_config(&cfg).target, TargetApp::Goldhen);
         cfg.ps4.app = "rpi".into();
         assert_eq!(queue_settings_from_config(&cfg).target, TargetApp::Rpi);
+    }
+
+    #[test]
+    fn queue_lists_signature_ignores_progress_and_logs() {
+        let mut first = QueueState::default();
+        first.queue.push(PkgItem {
+            path: "/games/a.pkg".into(),
+            percentage: 10,
+            rest: 100,
+            ..Default::default()
+        });
+        let mut second = first.clone();
+        second.queue[0].percentage = 80;
+        second.queue[0].rest = 5;
+        second.queue[0].status = "installing".into();
+        assert_eq!(
+            queue_lists_signature(&first),
+            queue_lists_signature(&second)
+        );
+
+        second.queue.push(PkgItem {
+            path: "/games/b.pkg".into(),
+            ..Default::default()
+        });
+        assert_ne!(
+            queue_lists_signature(&first),
+            queue_lists_signature(&second)
+        );
     }
 }
