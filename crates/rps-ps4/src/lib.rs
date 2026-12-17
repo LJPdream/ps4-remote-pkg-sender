@@ -173,8 +173,89 @@ impl RpiClient {
 }
 
 fn parse_json_lenient(text: &str) -> Result<Value, Ps4Error> {
-    match serde_json::from_str::<Value>(text) {
-        Ok(v) => Ok(v),
-        Err(_) => json5::from_str::<Value>(text).map_err(|e| Ps4Error::Parse(e.to_string())),
+    if let Ok(v) = serde_json::from_str::<Value>(text) {
+        return Ok(v);
+    }
+    let normalized = normalize_hex_numbers(text);
+    json5::from_str::<Value>(&normalized).map_err(|e| Ps4Error::Parse(e.to_string()))
+}
+
+/// RPI returns JSON5 with hex-encoded byte counts, e.g. `{"length": 0x72F620000}`.
+/// The `json5` crate parses hex literals as `u32`, so any value above 4 GiB
+/// (`0xFFFFFFFF`) fails with "error parsing hex". Rewrite hex literals outside
+/// string literals to decimal u64 so large progress payloads parse correctly.
+fn normalize_hex_numbers(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut copied_until = 0usize;
+    let mut i = 0usize;
+    let mut quote: Option<u8> = None;
+
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b == b'\\' {
+                i = (i + 2).min(bytes.len());
+                continue;
+            }
+            if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' || b == b'\'' {
+            quote = Some(b);
+            i += 1;
+            continue;
+        }
+        if b == b'0'
+            && i + 2 < bytes.len()
+            && (bytes[i + 1] == b'x' || bytes[i + 1] == b'X')
+            && bytes[i + 2].is_ascii_hexdigit()
+        {
+            let prev_ok = i == 0
+                || !(bytes[i - 1].is_ascii_alphanumeric()
+                    || bytes[i - 1] == b'_'
+                    || bytes[i - 1] == b'.');
+            if prev_ok {
+                let mut j = i + 2;
+                while j < bytes.len() && bytes[j].is_ascii_hexdigit() {
+                    j += 1;
+                }
+                if let Ok(value) = u64::from_str_radix(&text[i + 2..j], 16) {
+                    out.push_str(&text[copied_until..i]);
+                    out.push_str(&value.to_string());
+                    copied_until = j;
+                    i = j;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+    out.push_str(&text[copied_until..]);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_hex_numbers_rewrites_large_values_only_outside_strings() {
+        let text =
+            "{status: 'success', length: 0x72F620000, transferred: 0x1E890000, note: '0xdeadbeef'}";
+        assert_eq!(
+            normalize_hex_numbers(text),
+            "{status: 'success', length: 30859722752, transferred: 512294912, note: '0xdeadbeef'}"
+        );
+    }
+
+    #[test]
+    fn parse_json_lenient_accepts_hex_progress_over_u32() {
+        let value =
+            parse_json_lenient("{ \"status\": \"success\", \"length\": 0x72F620000 }").unwrap();
+        assert_eq!(value["length"].as_f64(), Some(30_859_722_752.0));
     }
 }

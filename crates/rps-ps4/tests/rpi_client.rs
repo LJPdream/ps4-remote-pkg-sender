@@ -76,7 +76,7 @@ async fn handler(
         }
         "/api/get_task_progress" => {
             // JSON5 / hex response like RPI can return.
-            let body = "{status: 'success', transferred: 0x10, length: 0x100, rest_sec_total: 0x5}";
+            let body = "{status: 'success', transferred: 0x1E890000, length: 0x72F620000, rest_sec_total: 0x5}";
             (StatusCode::OK, body).into_response()
         }
         "/api/find_task" => axum::Json(json!({"status": "success", "task_id": 42})).into_response(),
@@ -193,8 +193,9 @@ async fn json5_hex_response_is_parsed() {
     let client = RpiClient::new(host, port, 3000);
     let progress = client.get_task_progress(7).await.unwrap();
     assert_eq!(progress["status"], "success");
-    assert_eq!(progress["transferred"].as_f64(), Some(16.0));
-    assert_eq!(progress["length"].as_f64(), Some(256.0));
+    // Values above u32::MAX have to survive parsing too (46 GB PKGs).
+    assert_eq!(progress["transferred"].as_f64(), Some(512_294_912.0));
+    assert_eq!(progress["length"].as_f64(), Some(30_859_722_752.0));
     handle.abort();
 }
 
