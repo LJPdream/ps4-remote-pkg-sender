@@ -15,8 +15,9 @@ const helper = {
     return ''
   },
 
-  getFileStatus(type = '') {
-    if (type === 'serving' || type === 'pause') return 'info'
+    getFileStatus(type = '') {
+        if (type === 'error' || type === 'exists') return 'danger'
+        if (type === 'serving' || type === 'pause') return 'info'
     if (type === 'finish' || type === 'installed') return 'success'
     if (type === 'installing') return 'primary'
     if (type === 'in queue') return 'warning'

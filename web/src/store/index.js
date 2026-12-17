@@ -194,11 +194,18 @@ export const useServerStore = defineStore('server', {
       }
     },
     async startServer(ip, port) {
-      try {
-        await api.serverStart(ip, port)
-      } catch (e) {
-        this.status = 'error'
-        this.error = String(e)
+        const cleanIp = String(ip || '').trim()
+        if (!cleanIp || !Number.isInteger(port) || port < 1 || port > 65535) {
+            this.status = 'error'
+            this.error = 'Server IP and port must be set'
+            this.addLog(this.error)
+            return
+        }
+        try {
+            await api.serverStart(cleanIp, port)
+        } catch (e) {
+            this.status = 'error'
+            this.error = String(e)
         this.addLog(String(e))
       }
     },
@@ -210,11 +217,18 @@ export const useServerStore = defineStore('server', {
       }
     },
     async restartServer(ip, port) {
-      try {
-        await api.serverRestart(ip, port)
-      } catch (e) {
-        this.status = 'error'
-        this.error = String(e)
+        const cleanIp = String(ip || '').trim()
+        if (!cleanIp || !Number.isInteger(port) || port < 1 || port > 65535) {
+            this.status = 'error'
+            this.error = 'Server IP and port must be set'
+            this.addLog(this.error)
+            return
+        }
+        try {
+            await api.serverRestart(cleanIp, port)
+        } catch (e) {
+            this.status = 'error'
+            this.error = String(e)
         this.addLog(String(e))
       }
     },

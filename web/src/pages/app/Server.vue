@@ -79,7 +79,9 @@ export default {
         },
 
         async startServer(){
-            await this.serverStore.startServer(this.ip, parseInt(String(this.port), 10))
+            const target = this.serverTarget()
+            if(!target) return
+            await this.serverStore.startServer(target.ip, target.port)
         },
 
         async stopServer(){
@@ -92,7 +94,21 @@ export default {
 
         async restartServer(){
             this.serverStore.addLog(this.$t('serverWindow.restartingServer'))
-            await this.serverStore.restartServer(this.ip, parseInt(String(this.port), 10))
+            const target = this.serverTarget()
+            if(!target) return
+            await this.serverStore.restartServer(target.ip, target.port)
+        },
+
+        serverTarget(){
+            const ip = String(this.ip || '').trim()
+            const port = parseInt(String(this.port), 10)
+            if( !ip || !Number.isInteger(port) || port < 1 || port > 65535 ){
+                const error = this.$t('serverWindow.serverCannotStart')
+                this.serverStore.addLog(error)
+                this.$message({ type: 'warning', message: error })
+                return null
+            }
+            return { ip, port }
         },
 
         checkHeathbeat(){

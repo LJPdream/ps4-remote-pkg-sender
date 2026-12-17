@@ -26,7 +26,7 @@
                   <td class="el-table__cell">{{ asset.name }}</td>
                   <td class="el-table__cell text-right">{{ $helper.formatBytes(asset.size) }}</td>
                   <td class="el-table__cell text-center">
-                      <el-button circle @click="$root.downloadDirect(asset.browser_download_url)"> <i class="fa fa-download" /> </el-button>
+                      <el-button circle @click="$root.downloadDirect(asset.url)"> <i class="fa fa-download" /> </el-button>
                   </td>
               </tr>
             </tbody>

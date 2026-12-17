@@ -35,7 +35,7 @@
                     <tr v-for="f in files">
                         <td class="text-left">{{ $fs.getFileName(f) }} </td>
                         <td></td>
-                        <td class="text-right">{{ $fs.getFileSize(f) }} </td>
+                        <td class="text-right">{{ sizes[f] || 'n/a' }} </td>
                         <td></td>
                     </tr>
                 </tbody>
@@ -54,11 +54,20 @@ export default {
     name: 'DragAndDrop',
 
     data(){ return {
-
+        sizes: {},
     }},
 
     props: {
         files: {}
+    },
+
+    watch: {
+        files: {
+            immediate: true,
+            handler(files){
+                this.loadSizes(files)
+            }
+        }
     },
 
     computed: {
@@ -76,6 +85,14 @@ export default {
     },
 
     methods: {
+        async loadSizes(files = []){
+            const list = Array.isArray(files) ? files : []
+            const entries = await Promise.all(
+                list.map(async (file) => [file, await this.$fs.getFileSize(file)])
+            )
+            this.sizes = Object.fromEntries(entries)
+        },
+
         async addFiles(){
             if( !this.files || !this.files.length ) return
 

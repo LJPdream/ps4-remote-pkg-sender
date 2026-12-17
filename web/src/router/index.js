@@ -26,7 +26,6 @@ const routes = [
     path: '/',
     component: loadLayoutFull,
     children: [
-      { path: 'window.loader', name: 'window.loader', component: () => import('@/pages/WindowLoader.vue') },
       { path: 'info', name: 'info', component: () => import('@/pages/Info.vue') },
       { path: 'app/server', name: 'server.app', component: () => import('@/pages/app/Server.vue') },
       { path: 'ps4', name: 'ps4', component: () => import('@/pages/ps4/Index.vue') },

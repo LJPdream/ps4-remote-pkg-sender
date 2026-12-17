@@ -231,7 +231,9 @@ export default {
 
                 const items = Array.isArray(result)
                     ? result
-                    : (result && result.items && result.items.data) || (result && result.data) || []
+                    : (result && Array.isArray(result.items)
+                        ? result.items
+                        : (result && result.items && result.items.data) || (result && result.data) || [])
 
                 this.items = Array.isArray(items) ? items : []
 

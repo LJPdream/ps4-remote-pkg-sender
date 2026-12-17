@@ -263,8 +263,8 @@
   "infoView": {
     "information": "Information",
     "app": "app",
-    "electron": "electron",
-    "electronWebpack": "electron-webpack",
+    "electron": "Tauri",
+    "electronWebpack": "Architecture",
     "platform": "platform",
     "runtime": "runtime: {time} sec's since start",
     "started": "started: {started} times started",

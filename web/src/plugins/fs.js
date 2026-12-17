@@ -19,10 +19,15 @@ const fs = {
     return basename(p)
   },
 
-  getFileSize(p = null, d = 2, returnBytes = false) {
-    if (!p) return 'n/a'
-    if (returnBytes) return null
-    return formatBytes(0, d)
+  async getFileSize(p = null, d = 2, returnBytes = false) {
+    if (!p) return returnBytes ? null : 'n/a'
+    try {
+      const bytes = await api.getFileSize(p)
+      if (returnBytes) return bytes
+      return formatBytes(bytes, d)
+    } catch (e) {
+      return returnBytes ? null : 'n/a'
+    }
   },
 
   isFile,

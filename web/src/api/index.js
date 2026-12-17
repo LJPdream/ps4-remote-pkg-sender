@@ -17,6 +17,7 @@ export const api = {
   createItemFromUrl: (name, url, cusa) => invoke('create_item_from_url', { name, url, cusa }),
   getItemSfo: (path) => invoke('get_item_sfo', { path }),
   listNetworkInterfaces: () => invoke('list_network_interfaces'),
+  getFileSize: (path) => invoke('get_file_size', { path }),
   platformInfo: () => invoke('platform_info'),
 
   // server

@@ -33,6 +33,7 @@ export default {
         api: null,
         id: null,
       },
+      runtimeTimer: null,
       links,
     }
   },
@@ -102,6 +103,17 @@ export default {
     queue.bindEvents()
     queue.load()
     server.bindEvents()
+    server.refreshStatus()
+    this.runtimeTimer = setInterval(() => {
+      this.appStore.addTime()
+    }, 1000)
+  },
+
+  beforeUnmount() {
+    if (this.runtimeTimer) {
+      clearInterval(this.runtimeTimer)
+      this.runtimeTimer = null
+    }
   },
 
   methods: {

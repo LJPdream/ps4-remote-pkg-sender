@@ -263,8 +263,8 @@
   "infoView": {
     "information": "信息",
     "app": "app",
-    "electron": "electron",
-    "electronWebpack": "electron-webpack",
+    "electron": "Tauri",
+    "electronWebpack": "架构",
     "platform": "平台",
     "runtime": "运行时间：自启动起 {time} 秒",
     "started": "启动次数：{started} 次",
