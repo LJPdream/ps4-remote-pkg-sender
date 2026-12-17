@@ -25,13 +25,14 @@ macOS 为什么用 Intel runner：GitHub 托管 macOS arm64 runner 容量紧张�
 
 | 触发方式 | 行为 |
 |---|---|
+| 向 `master` 提交 Pull Request | 只运行 `test` job（Rust fmt / clippy / 测试 + Web 构建与测试），三平台构建 job 跳过 |
 | 推送到 `master` | 先跑 `test`，通过后三平台都构建并上传 artifact |
 | 推送 `v*` 标签（如 `v3.0.0`） | 三平台构建成功后，`release` job 创建/更新 GitHub Release 并附上全部产物 |
 | Actions 页面手动运行 | 三平台都构建并上传 artifact，不发布 Release |
 
 ## 本地构建
 
-需要：Rust stable 工具链（依赖要求 ≥ 1.86）、Node.js 22+、Tauri CLI 2。
+需要：Rust stable 工具链（`Cargo.lock` 中的 tauri-runtime / wry / tray-icon 要求 ≥ 1.92）、Node.js 22+、Tauri CLI 2。
 
 ```bash
 # 前端依赖与构建
