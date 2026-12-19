@@ -4,9 +4,9 @@
   "version": "3.0.0",
   "identifier": "net.gkiokan.ps4remotepkgsender",
   "build": {
-    "beforeDevCommand": "npm --prefix web run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm --prefix web run build",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../web/dist"
   },
   "app": {
