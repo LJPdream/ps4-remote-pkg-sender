@@ -1,5 +1,20 @@
 # PS4 Remote PKG Sender v2  - Changelog
 
+### v3.0.0
+#### Rust rewrite (Tauri 2 + Rust backend, Vue 3 frontend)
+        Rewrote the desktop app from Electron + Express + Vue 2 to Tauri 2 with a Rust workspace:
+        rps-pkg (PKG/SFO exact-range parser), rps-core (models, async scan, SFO/icon caches), rps-config (JSON config persistence),
+        rps-server (axum HTTP file server: /hb, /files/<id>, /files/<id>/icon0.png, Range 206/416, CORS, icon LRU),
+        rps-ps4 (flatZ RPI HTTP client with error-code mapping and JSON5 fallback), rps-ps5 and rps-goldhen (TCP JSON clients),
+        rps-queue (processing-center state machine, progress polling, Queue Scanner, notifications, queue.json persistence),
+        rps-net (HB Store, GitHub release check, direct downloader, IPv4 interfaces) and src-tauri (windows, tray, menu, commands/events).
+        Frontend upgraded to Vue 3 + Vite + Pinia + Element Plus + vue-router 4 + vue-i18n 9, keeping the existing layout, themes
+        (light/dark/pureblack), titlebar styles, en/zh-CN translations and all v2 features (HB Store, telemetry, update check, drag & drop, URL add).
+        New HTTP URLs use the clean rule /files/<id> and /files/<id>/icon0.png (old URL quirks and vuex.json migration are intentionally dropped).
+        CI rewritten for Tauri builds: macOS arm64 dmg + app zip, Windows x64 NSIS + portable exe zip, Linux x64 AppImage + deb.
+        Tests ported to Rust (cargo test --workspace) plus Vitest utility tests; Electron sources and build chain removed.
+        See docs/ryugi/specs/2026-12-16-rust-rewrite-design.md for the approved design and manual hardware smoke checklist.
+
 ### Unreleased
 #### Performance upgrade (assessed Rust rewrite, kept in JS)
         Benchmarked the hot paths first; the measured bottlenecks were JS/architecture, not CPU-bound JS. No Rust introduced.

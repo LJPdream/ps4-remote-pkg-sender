@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "threads": [
+    {
+      "id": "i5Hm61SWjW",
+      "anchor": {
+        "blockId": "-bi6R17z",
+        "quote": "",
+        "ask": "target-shape",
+        "choice": "tauri",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:46:40.966Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "7nXmtEUf1i",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "Tauri 2 + Rust 后端，保留现有 Vue 界面",
+          "at": "2026-12-16T08:46:40.966Z"
+        }
+      ]
+    },
+    {
+      "id": "9eiVnGnUHs",
+      "anchor": {
+        "blockId": "BA2M-I_1",
+        "quote": "",
+        "ask": "why-now",
+        "choice": null,
+        "answer": "技术探索"
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:47:07.865Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "8ip8vWZDJi",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "技术探索",
+          "at": "2026-12-16T08:47:07.865Z"
+        }
+      ]
+    },
+    {
+      "id": "sK95Fz8pmA",
+      "anchor": {
+        "blockId": "i7LrGdvm",
+        "quote": "",
+        "ask": "compat-contract",
+        "choice": "minimal",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:48:57.023Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "gbAAIRmRrf",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "只保核心下载与安装，其余接口按 Rust 设计重做",
+          "at": "2026-12-16T08:48:57.023Z"
+        }
+      ]
+    },
+    {
+      "id": "EjAYe8hlqs",
+      "anchor": {
+        "blockId": "i7LrGdvm",
+        "quote": "",
+        "ask": "compat-contract",
+        "choice": "minimal",
+        "answer": "不做兼容性相关的东西"
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:49:21.991Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "z2uNbkxszx",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "不做兼容性相关的东西",
+          "at": "2026-12-16T08:49:21.991Z"
+        }
+      ]
+    },
+    {
+      "id": "QVsQdln5bB",
+      "anchor": {
+        "blockId": "dNcesByU",
+        "quote": "",
+        "ask": "config-migration",
+        "choice": "fresh",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:49:38.174Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "hQhwe49K6o",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "全新配置，不迁移",
+          "at": "2026-12-16T08:49:38.174Z"
+        }
+      ]
+    },
+    {
+      "id": "MfjYM5mJxi",
+      "anchor": {
+        "blockId": "uPgltVQ6",
+        "quote": "",
+        "ask": "first-release-scope",
+        "choice": "all",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:49:45.906Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "AjIQmvOLTZ",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "全部功能一次迁完",
+          "at": "2026-12-16T08:49:45.906Z"
+        }
+      ]
+    },
+    {
+      "id": "U5B66MDivW",
+      "anchor": {
+        "blockId": "ZYWqnKFA",
+        "quote": "",
+        "ask": "migration-strategy",
+        "choice": "rewrite",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:49:52.241Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "XMgFWPC3I3",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "一次性重写完成后整体替换",
+          "at": "2026-12-16T08:49:52.241Z"
+        }
+      ]
+    },
+    {
+      "id": "8seLv9Lgs9",
+      "anchor": {
+        "blockId": "Ax95SvHd",
+        "quote": "",
+        "ask": "release-targets",
+        "choice": "same",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:50:02.727Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "zZ8bPLeY-0",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "保持三平台与现有产物形态",
+          "at": "2026-12-16T08:50:02.727Z"
+        }
+      ]
+    },
+    {
+      "id": "lXl3WA7k0p",
+      "anchor": {
+        "blockId": "*",
+        "quote": "",
+        "submit": true,
+        "asks": [
+          "target-shape",
+          "why-now",
+          "compat-contract",
+          "config-migration",
+          "first-release-scope",
+          "migration-strategy",
+          "release-targets"
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:50:06.666Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "2ssOvemR1X",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "Submitted the answers",
+          "at": "2026-12-16T08:50:06.666Z"
+        }
+      ]
+    },
+    {
+      "id": "wTZU2-2NFO",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "target-shape",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:03.932Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "9Sk8IDRuvy",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：目标形态定为 Tauri 2 + Rust 后端 + 保留现有 Vue 界面，已写入“已确定”。",
+          "at": "2026-12-16T08:53:03.932Z"
+        }
+      ]
+    },
+    {
+      "id": "I64RflNS0m",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "why-now",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:04.309Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "FM1TP6fiaS",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：触发原因是技术探索，已写入“已确定”；计划重点放在功能对齐与可验收。",
+          "at": "2026-12-16T08:53:04.309Z"
+        }
+      ]
+    },
+    {
+      "id": "2j7XRrRPNL",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "compat-contract",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:04.636Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "aI9SXQc6Ii",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：不做兼容性相关的东西，只保核心下载与安装，其余按 Rust 设计重做；旧 HTTP 路径怪癖与旧配置不保留，PS4/PS5 设备协议与 Range 续传保留。",
+          "at": "2026-12-16T08:53:04.636Z"
+        }
+      ]
+    },
+    {
+      "id": "fRU17yZ6y2",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "config-migration",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:04.959Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "P81SYTr_kR",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：全新配置，不迁移旧 vuex.json，配置用 JSON 存到 Tauri 应用配置目录。",
+          "at": "2026-12-16T08:53:04.959Z"
+        }
+      ]
+    },
+    {
+      "id": "M7H5jAy7iy",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "first-release-scope",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:05.283Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "9F1QYBAhBo",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：全部功能一次迁完，HB Store、遥测、更新检查都保留。",
+          "at": "2026-12-16T08:53:05.283Z"
+        }
+      ]
+    },
+    {
+      "id": "DoZ_-dWsYw",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "migration-strategy",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:05.593Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "F8Zx5Xjux7",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：一次性重写完成后整体替换。",
+          "at": "2026-12-16T08:53:05.593Z"
+        }
+      ]
+    },
+    {
+      "id": "l1WHZ5vxJE",
+      "anchor": {
+        "blockId": "zCj8MNa0",
+        "quote": "",
+        "ask": "release-targets",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:53:05.881Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "NlSsv5vx-K",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：保持 macOS arm64 / Windows x64 / Linux x64 三平台与现有产物形态。",
+          "at": "2026-12-16T08:53:05.881Z"
+        }
+      ]
+    },
+    {
+      "id": "0roxVXZZCc",
+      "anchor": {
+        "blockId": "AiVOFmKe",
+        "quote": "",
+        "ask": "frontend-stack",
+        "choice": "vue3",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:08.652Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "bWdnfQLgK2",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "升级到 Vue 3 + Vite + Pinia + Element Plus",
+          "at": "2026-12-16T08:54:08.652Z"
+        }
+      ]
+    },
+    {
+      "id": "a_zNRaVTLi",
+      "anchor": {
+        "blockId": "IHvkYzzz",
+        "quote": "",
+        "ask": "ui-scope",
+        "choice": "keep-ui",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:16.994Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "ZNr9K5e_8R",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "保持现有布局、交互、主题与多语言文案不变",
+          "at": "2026-12-16T08:54:16.994Z"
+        }
+      ]
+    },
+    {
+      "id": "_gm5r1GQNk",
+      "anchor": {
+        "blockId": "aIiwzADo",
+        "quote": "",
+        "ask": "update-mechanism",
+        "choice": "check-only",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:26.103Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "9MUQLBZCSg",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "保留检查 GitHub 最新版本并提示下载",
+          "at": "2026-12-16T08:54:26.103Z"
+        }
+      ]
+    },
+    {
+      "id": "ULmJybU42P",
+      "anchor": {
+        "blockId": "*",
+        "quote": "",
+        "submit": true,
+        "asks": [
+          "frontend-stack",
+          "ui-scope",
+          "update-mechanism"
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:32.499Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "lhqoxIEjy5",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "Submitted the answers",
+          "at": "2026-12-16T08:54:32.499Z"
+        }
+      ]
+    },
+    {
+      "id": "8SMQ4Z-R3r",
+      "anchor": {
+        "blockId": "AiVOFmKe",
+        "quote": "",
+        "ask": "frontend-stack",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:47.066Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "a18-lvDkEr",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：前端升级到 Vue 3 + Vite + Pinia + Element Plus。",
+          "at": "2026-12-16T08:54:47.066Z"
+        }
+      ]
+    },
+    {
+      "id": "OwzYs8YOPB",
+      "anchor": {
+        "blockId": "IHvkYzzz",
+        "quote": "",
+        "ask": "ui-scope",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:47.371Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "fTjm6dG7OA",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：保持现有布局、交互、主题与多语言文案不变。",
+          "at": "2026-12-16T08:54:47.371Z"
+        }
+      ]
+    },
+    {
+      "id": "Zv0RbQ1Aif",
+      "anchor": {
+        "blockId": "aIiwzADo",
+        "quote": "",
+        "ask": "update-mechanism",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T08:54:47.663Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "2ENWtMWnHw",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已采纳：保留检查 GitHub 最新版本并提示下载，不接入 Tauri 自动更新。",
+          "at": "2026-12-16T08:54:47.663Z"
+        }
+      ]
+    },
+    {
+      "id": "unweDnP0bk",
+      "anchor": {
+        "blockId": "eVdWwvc0",
+        "quote": "",
+        "ask": "approve",
+        "choice": "approve",
+        "answer": null
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T09:05:44.364Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "XA67kNuIU5",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "批准，按这份设计开始实现",
+          "at": "2026-12-16T09:05:44.364Z"
+        }
+      ]
+    },
+    {
+      "id": "BAjs41gmUh",
+      "anchor": {
+        "blockId": "*",
+        "quote": "",
+        "submit": true,
+        "asks": [
+          "approve"
+        ]
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T09:06:01.746Z",
+      "statusBy": "human",
+      "messages": [
+        {
+          "id": "MgDvyUiE9i",
+          "author": "human",
+          "name": "nulldream",
+          "avatar": "/api/avatar/gravatar/4c4136fd472ec00efd9d6660692c5ed9b0f2e4871c4ff5a0f6766fd4e77120cb",
+          "text": "Submitted the answers",
+          "at": "2026-12-16T09:06:01.746Z"
+        }
+      ]
+    },
+    {
+      "id": "OTahf3DYHk",
+      "anchor": {
+        "blockId": "eVdWwvc0",
+        "quote": "",
+        "ask": "approve",
+        "note": true
+      },
+      "status": "open",
+      "statusAt": "2026-12-16T09:06:25.269Z",
+      "statusBy": "agent",
+      "messages": [
+        {
+          "id": "UaQIWMhhLr",
+          "author": "agent",
+          "name": "Agent",
+          "text": "已批准：按这份设计与重构计划进入实现。",
+          "at": "2026-12-16T09:06:25.269Z"
+        }
+      ]
+    }
+  ]
+}
